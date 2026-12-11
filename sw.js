@@ -1,12 +1,14 @@
 /* Sebha service worker — offline first, one cache version */
-const CACHE = 'sebha-v15';
+const CACHE = 'sebha-v16';
 const ASSETS = [
   './',
   './amiri-v30-7a-npd8-x-p-rt-7-jk-woff2.woff2',
   './amiri-v30-7a-npd8-x-p-ut-7-woff2.woff2',
   './amiri-v30-7acnpd8-x-p2-ka-6zp5g-bn-woff2.woff2',
   './amiri-v30-7acnpd8-x-p2-ka-zp5g-b-woff2.woff2',
-  './app.css?v=14',
+  './adhkar/evening.json',
+  './adhkar/morning.json',
+  './app.css?v=15',
   './audio/istighfar.mp3',
   './audio/salawat.mp3',
   './audio/subhan.mp3',
@@ -14,12 +16,12 @@ const ASSETS = [
   './audio/tahlil.mp3',
   './audio/takbir.mp3',
   './audio/tasbih.mp3',
-  './app.js?v=14',
+  './app.js?v=15',
   './apple-touch-icon.png',
   './cairo-v31-c1n-6-kvangt-mp-dkhzf-5lk-sc-iy-8p4-woff2.woff2',
   './cairo-v31-c1n-6-kvangt-mp-dkhzf-5lk-sc-yy-8p4-1-woff2.woff2',
   './done.wav',
-  './fonts.css?v=14',
+  './fonts.css?v=15',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png',

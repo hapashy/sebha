@@ -107,6 +107,13 @@
     });
   }
 
+  // the same tolerance the Flutter build has: a number, or a string of digits
+  function wholeNumber(v) {
+    var n = typeof v === 'string' ? Number(v) : v;
+    if (typeof n !== 'number' || !isFinite(n)) return null;
+    return Math.floor(n);
+  }
+
   function clampCount(v) {
     var n = Number(v);
     if (!isFinite(n) || n <= 0) return DEFAULT_COUNT;
@@ -149,7 +156,7 @@
   }
 
   function freshState() {
-    return { dhikr: 'tasbih', target: 33, counts: {}, adhkar: defaultAdhkar() };
+    return { dhikr: 'tasbih', target: 33, counts: {}, adhkar: defaultAdhkar(), sessions: {} };
   }
 
   function loadState() {
@@ -181,6 +188,20 @@
         Object.keys(s.counts).forEach(function (k) {
           var v = Number(s.counts[k]);
           if (findIn(st.adhkar, k) && isFinite(v) && v > 0) st.counts[k] = Math.floor(v);
+        });
+      }
+
+      // how far each adhkar section has been read: {section: {index, count}}
+      // a record without it starts every section at its first item
+      if (s.sessions && typeof s.sessions === 'object') {
+        Object.keys(s.sessions).forEach(function (k) {
+          if (!/^[A-Za-z0-9_-]{1,32}$/.test(k)) return;
+          var raw = s.sessions[k];
+          if (!raw || typeof raw !== 'object') return;
+          var index = wholeNumber(raw.index);
+          if (index === null || index < 0) return;
+          var seen = wholeNumber(raw.count);
+          st.sessions[k] = { index: index, count: seen === null || seen < 0 ? 0 : seen };
         });
       }
       return st;
@@ -238,6 +259,7 @@
   var app = $('app');
   var stage = $('stage');
   var svg = $('strand');
+  var svg2 = $('secStrand');
   var countEl = $('count');
   var targetEl = $('targetLabel');
   var fillEl = $('progressFill');
@@ -265,6 +287,30 @@
   var hintText = $('hintText');
   var undoBtn = $('undoBtn');
   var muteBtn = $('muteBtn');
+
+  var homeEl = $('home');
+  var homeListEl = $('homeList');
+  var sectionEl = $('section');
+  var secName = $('secName');
+  var secPos = $('secPos');
+  var secStage = $('secStage');
+  var secTextWrap = $('secTextWrap');
+  var secText = $('secText');
+  var secSource = $('secSource');
+  var secCount = $('secCount');
+  var secTarget = $('secTarget');
+  var secFill = $('secFill');
+  var secPrev = $('secPrev');
+  var secNext = $('secNext');
+  var secHint = $('secHint');
+  var secHintText = $('secHintText');
+  var secDone = $('secDone');
+  var secDoneName = $('secDoneName');
+  var secDoneBody = $('secDoneBody');
+  var secDoneCount = $('secDoneCount');
+  var secAgain = $('secAgain');
+  var secReset = $('secReset');
+
   var HINT_DEFAULT = 'اضغط في أي مكان للتسبيح';
 
   /* ---------------- sound ---------------- */
@@ -473,14 +519,6 @@
     };
   }
 
-  var beads = [];
-  var beadPts = [];
-  var strandR = 4;
-  var halo = null;
-  var bloom = null;
-  var threadDone = null;
-  var builtFor = -1;
-
   function hexMix(a, b, t) {
     function p(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
     var A = p(a), B = p(b), out = '#';
@@ -536,187 +574,254 @@
     return 'M' + x1 + ' ' + y1 + ' A' + r.toFixed(2) + ' ' + r.toFixed(2) + ' 0 0 1 ' + x2 + ' ' + y2;
   }
 
-  function makeBead(p, r) {
-    var g = document.createElementNS(NS, 'g');
-    g.setAttribute('class', 'bead todo');
-    g.setAttribute('transform', 'translate(' + p.x.toFixed(2) + ',' + p.y.toFixed(2) + ')');
 
-    // soft contact shadow, sitting under the stone
-    var shadow = document.createElementNS(NS, 'ellipse');
-    shadow.setAttribute('class', 'b-shadow');
-    shadow.setAttribute('cy', (r * 0.55).toFixed(2));
-    shadow.setAttribute('rx', (r * 1.35).toFixed(2));
-    shadow.setAttribute('ry', (r * 0.7).toFixed(2));
-    shadow.setAttribute('fill', 'url(#shadowGrad)');
-    g.appendChild(shadow);
+  // One strand drawn into one svg element. The counter and a section use the
+  // same code, each with its own element, so a stone looks the same on both.
+  function createStrand(svgEl, prefix) {
+    // every strand keeps its own gradients: two sets of the same ids in one
+    // document would leave the later one pointing at a hidden copy
+    var P = prefix + '-';
+    var beads = [];
+    var beadPts = [];
+    var halo = null;
+    var bloom = null;
+    var threadDone = null;
+    var builtFor = -1;
 
-    // the stone body
-    var body = document.createElementNS(NS, 'circle');
-    body.setAttribute('class', 'b-body');
-    body.setAttribute('r', r.toFixed(2));
-    body.setAttribute('fill', 'url(#dim0)');
-    g.appendChild(body);
+    function makeBead(p, r) {
+      var g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'bead todo');
+      g.setAttribute('transform', 'translate(' + p.x.toFixed(2) + ',' + p.y.toFixed(2) + ')');
 
-    // polished edge catching the light along the top
-    var crescent = document.createElementNS(NS, 'path');
-    crescent.setAttribute('class', 'b-crescent');
-    crescent.setAttribute('d', arcPath(r * 0.9, 196, 336));
-    crescent.setAttribute('fill', 'none');
-    crescent.setAttribute('stroke-linecap', 'round');
-    crescent.setAttribute('stroke-width', Math.max(0.55, r * 0.19).toFixed(2));
-    crescent.setAttribute('stroke', '#ffffff');
-    g.appendChild(crescent);
+      // soft contact shadow, sitting under the stone
+      var shadow = document.createElementNS(NS, 'ellipse');
+      shadow.setAttribute('class', 'b-shadow');
+      shadow.setAttribute('cy', (r * 0.55).toFixed(2));
+      shadow.setAttribute('rx', (r * 1.35).toFixed(2));
+      shadow.setAttribute('ry', (r * 0.7).toFixed(2));
+      shadow.setAttribute('fill', 'url(#' + P + 'shadowGrad)');
+      g.appendChild(shadow);
 
-    // dark rim
-    var rim = document.createElementNS(NS, 'circle');
-    rim.setAttribute('class', 'b-rim');
-    rim.setAttribute('r', r.toFixed(2));
-    rim.setAttribute('fill', 'none');
-    rim.setAttribute('stroke', 'rgba(0,0,0,.62)');
-    rim.setAttribute('stroke-width', Math.max(0.5, r * 0.17).toFixed(2));
-    g.appendChild(rim);
+      // the stone body
+      var body = document.createElementNS(NS, 'circle');
+      body.setAttribute('class', 'b-body');
+      body.setAttribute('r', r.toFixed(2));
+      body.setAttribute('fill', 'url(#' + P + 'dim0)');
+      g.appendChild(body);
 
-    // shadow gathering along the underside, inside the stone
-    var under = document.createElementNS(NS, 'path');
-    under.setAttribute('class', 'b-under');
-    under.setAttribute('d', arcPath(r * 0.86, 24, 156));
-    under.setAttribute('fill', 'none');
-    under.setAttribute('stroke', '#000000');
-    under.setAttribute('stroke-opacity', '0.34');
-    under.setAttribute('stroke-linecap', 'round');
-    under.setAttribute('stroke-width', Math.max(0.6, r * 0.34).toFixed(2));
-    g.appendChild(under);
+      // polished edge catching the light along the top
+      var crescent = document.createElementNS(NS, 'path');
+      crescent.setAttribute('class', 'b-crescent');
+      crescent.setAttribute('d', arcPath(r * 0.9, 196, 336));
+      crescent.setAttribute('fill', 'none');
+      crescent.setAttribute('stroke-linecap', 'round');
+      crescent.setAttribute('stroke-width', Math.max(0.55, r * 0.19).toFixed(2));
+      crescent.setAttribute('stroke', '#ffffff');
+      g.appendChild(crescent);
 
-    // specular
-    var spec = document.createElementNS(NS, 'ellipse');
-    spec.setAttribute('class', 'b-spec');
-    spec.setAttribute('cx', (-r * 0.26).toFixed(2));
-    spec.setAttribute('cy', (-r * 0.40).toFixed(2));
-    spec.setAttribute('rx', (r * 0.30).toFixed(2));
-    spec.setAttribute('ry', (r * 0.18).toFixed(2));
-    spec.setAttribute('fill', 'url(#specGrad)');
-    g.appendChild(spec);
+      // dark rim
+      var rim = document.createElementNS(NS, 'circle');
+      rim.setAttribute('class', 'b-rim');
+      rim.setAttribute('r', r.toFixed(2));
+      rim.setAttribute('fill', 'none');
+      rim.setAttribute('stroke', 'rgba(0,0,0,.62)');
+      rim.setAttribute('stroke-width', Math.max(0.5, r * 0.17).toFixed(2));
+      g.appendChild(rim);
 
-    svg.appendChild(g);
-    return { g: g, body: body, rim: rim, crescent: crescent, spec: spec, shadow: shadow, stone: -1 };
+      // shadow gathering along the underside, inside the stone
+      var under = document.createElementNS(NS, 'path');
+      under.setAttribute('class', 'b-under');
+      under.setAttribute('d', arcPath(r * 0.86, 24, 156));
+      under.setAttribute('fill', 'none');
+      under.setAttribute('stroke', '#000000');
+      under.setAttribute('stroke-opacity', '0.34');
+      under.setAttribute('stroke-linecap', 'round');
+      under.setAttribute('stroke-width', Math.max(0.6, r * 0.34).toFixed(2));
+      g.appendChild(under);
+
+      // specular
+      var spec = document.createElementNS(NS, 'ellipse');
+      spec.setAttribute('class', 'b-spec');
+      spec.setAttribute('cx', (-r * 0.26).toFixed(2));
+      spec.setAttribute('cy', (-r * 0.40).toFixed(2));
+      spec.setAttribute('rx', (r * 0.30).toFixed(2));
+      spec.setAttribute('ry', (r * 0.18).toFixed(2));
+      spec.setAttribute('fill', 'url(#' + P + 'specGrad)');
+      g.appendChild(spec);
+
+      svgEl.appendChild(g);
+      return { g: g, body: body, rim: rim, crescent: crescent, spec: spec, shadow: shadow, stone: -1 };
+    }
+
+    function build(n) {
+      var g = geometry(n);
+      var r = g.r;
+      svgEl.setAttribute('viewBox', g.viewBox);
+      while (svgEl.firstChild) svgEl.removeChild(svgEl.firstChild);
+
+      var defs = document.createElementNS(NS, 'defs');
+
+      STONES.forEach(function (s, i) {
+        defs.appendChild(radialDef(P + 'st' + i, '33%', '26%', '86%', [
+          [0, hexMix(s.base, s.light, 0.62), 1],
+          [0.20, hexMix(s.base, s.light, 0.30), 1],
+          [0.52, hexMix(s.base, s.light, 0.08), 1],
+          [0.82, hexMix(s.base, s.dark, 0.50), 1],
+          [1, hexMix(s.base, s.dark, 0.85), 1]
+        ]));
+        defs.appendChild(radialDef(P + 'dim' + i, '36%', '28%', '90%', [
+          [0, hexMix(s.base, '#0E0C14', 0.62), 1],
+          [0.55, hexMix(s.base, '#09080F', 0.80), 1],
+          [1, hexMix(s.dark, '#050409', 0.66), 1]
+        ]));
+        defs.appendChild(radialDef(P + 'refl' + i, '72%', '78%', '52%', [
+          [0, s.light, 0.20], [0.5, s.light, 0.07], [1, s.light, 0]
+        ]));
+      });
+
+      defs.appendChild(radialDef(P + 'stActive', '33%', '26%', '86%', [
+        [0, hexMix(ACTIVE_STONE.base, ACTIVE_STONE.light, 0.72), 1],
+        [0.20, hexMix(ACTIVE_STONE.base, ACTIVE_STONE.light, 0.42), 1],
+        [0.52, hexMix(ACTIVE_STONE.base, ACTIVE_STONE.light, 0.12), 1],
+        [0.82, hexMix(ACTIVE_STONE.base, ACTIVE_STONE.dark, 0.45), 1],
+        [1, hexMix(ACTIVE_STONE.base, ACTIVE_STONE.dark, 0.8), 1]
+      ]));
+      defs.appendChild(radialDef(P + 'specGrad', '50%', '50%', '50%', [
+        [0, '#ffffff', 0.95], [0.5, '#ffffff', 0.28], [1, '#ffffff', 0]
+      ]));
+      defs.appendChild(radialDef(P + 'shadowGrad', '50%', '50%', '50%', [
+        [0, '#000000', 0.62], [0.55, '#000000', 0.26], [1, '#000000', 0]
+      ]));
+      defs.appendChild(radialDef(P + 'bloomGrad', '50%', '50%', '50%', [
+        [0, '#FFF6E0', 0.34], [0.4, '#E7C583', 0.11], [1, '#E7C583', 0]
+      ]));
+      defs.appendChild(radialDef(P + 'ambientGrad', '50%', '50%', '50%', [
+        [0, '#E7C583', 0.10], [0.45, '#9C7BB6', 0.05], [1, '#000000', 0]
+      ]));
+      defs.appendChild(linearDef(P + 'threadGrad', [
+        [0, '#5E4525'], [0.5, '#8A6A38'], [1, '#C79A52']
+      ], '0', '1', '1', '0'));
+      defs.appendChild(linearDef(P + 'goldLine', [
+        [0, '#C79A52'], [1, '#F3DFB4']
+      ], '0', '1', '1', '0'));
+      svgEl.appendChild(defs);
+
+      // a breath of warm light behind the strand, so the stones sit in something
+      var xs = g.pts.map(function (p) { return p.x; });
+      var ys = g.pts.map(function (p) { return p.y; });
+      var cx = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2;
+      var cy = (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2;
+      var ambient = document.createElementNS(NS, 'ellipse');
+      ambient.setAttribute('cx', cx.toFixed(1));
+      ambient.setAttribute('cy', cy.toFixed(1));
+      ambient.setAttribute('rx', ((Math.max.apply(null, xs) - Math.min.apply(null, xs)) * 0.62).toFixed(1));
+      ambient.setAttribute('ry', ((Math.max.apply(null, ys) - Math.min.apply(null, ys)) * 0.95 + r * 6).toFixed(1));
+      ambient.setAttribute('fill', 'url(#' + P + 'ambientGrad)');
+      ambient.setAttribute('class', 'ambient');
+      svgEl.appendChild(ambient);
+
+      // the string: shadow, twisted thread, and a highlight along its top edge
+      var threadShadow = pathEl(g.d, 'thread-shadow');
+      threadShadow.setAttribute('transform', 'translate(0.7,1.5)');
+      svgEl.appendChild(threadShadow);
+
+      var thread = pathEl(g.d, 'thread');
+      thread.setAttribute('stroke', 'url(#' + P + 'threadGrad)');
+      thread.setAttribute('stroke-width', Math.max(1.2, Math.min(2.6, r * 0.6)).toFixed(2));
+      svgEl.appendChild(thread);
+
+      var threadHi = pathEl(g.d, 'thread-hi');
+      threadHi.setAttribute('stroke-width', Math.max(0.4, Math.min(0.8, r * 0.18)).toFixed(2));
+      threadHi.setAttribute('transform', 'translate(-0.35,-0.55)');
+      svgEl.appendChild(threadHi);
+
+      // the twist of the cord
+      var threadTwist = pathEl(g.d, 'thread-twist');
+      threadTwist.setAttribute('stroke-width', Math.max(0.45, Math.min(0.9, r * 0.2)).toFixed(2));
+      threadTwist.setAttribute('stroke-dasharray', (r * 0.55).toFixed(2) + ' ' + (r * 0.75).toFixed(2));
+      threadTwist.setAttribute('transform', 'translate(-0.2,-0.3)');
+      svgEl.appendChild(threadTwist);
+
+      threadDone = pathEl(g.d, 'thread thread-done');
+      threadDone.setAttribute('stroke', 'url(#' + P + 'goldLine)');
+      threadDone.setAttribute('stroke-width', Math.max(1.2, Math.min(2.4, r * 0.6)).toFixed(2));
+      threadDone.setAttribute('pathLength', '1');
+      threadDone.setAttribute('stroke-dasharray', '1 1');
+      threadDone.setAttribute('stroke-dashoffset', '1');
+      svgEl.appendChild(threadDone);
+
+      beadPts = g.pts;
+      beads = g.pts.map(function (p, i) {
+        var jitter = 1 + (((i * 37) % 7) - 3) * 0.012;
+        return makeBead(p, r * jitter);
+      });
+
+      // bloom sits behind the lit bead
+      bloom = document.createElementNS(NS, 'circle');
+      bloom.setAttribute('class', 'bloom');
+      bloom.setAttribute('r', (r * 2.8).toFixed(2));
+      bloom.setAttribute('fill', 'url(#' + P + 'bloomGrad)');
+      svgEl.insertBefore(bloom, threadShadow);
+
+      halo = document.createElementNS(NS, 'circle');
+      halo.setAttribute('class', 'halo');
+      halo.setAttribute('r', (r * 2.5).toFixed(2));
+      svgEl.appendChild(halo);
+
+      builtFor = n;
+    }
+
+    // prog stones lit out of total, both counted in stones
+    function paintStones(prog, total) {
+      var seg = Math.max(1, Math.ceil(total / 8));
+      var activeIdx = -1;
+      var activeScale = total <= 40 ? 1.42 : 1.7;
+      for (var i = 0; i < beads.length; i++) {
+        var b = beads[i];
+        var si = Math.min(7, Math.floor(i / (total / 8)));
+        var isDone = i < prog;
+        var isActive = i === prog && prog < total;
+        b.stone = si;
+        b.body.setAttribute('fill', isActive ? 'url(#' + P + 'stActive)' : (isDone ? 'url(#' + P + 'st' + si + ')' : 'url(#' + P + 'dim' + si + ')'));
+        b.crescent.setAttribute('stroke', isActive ? ACTIVE_STONE.light : STONES[si].light);
+        b.crescent.setAttribute('opacity', isActive ? '1' : (isDone ? '0.78' : '0.2'));
+        b.rim.setAttribute('stroke', (isDone || isActive) ? 'rgba(0,0,0,.62)' : 'rgba(0,0,0,.5)');
+        b.spec.setAttribute('opacity', isActive ? '1' : (isDone ? '0.78' : '0.18'));
+        b.shadow.setAttribute('opacity', isDone || isActive ? '1' : '0.55');
+        b.g.setAttribute('class', 'bead ' + (isDone ? 'done' : (isActive ? 'active' : 'todo')));
+        b.g.setAttribute('transform', 'translate(' + beadPts[i].x.toFixed(2) + ',' + beadPts[i].y.toFixed(2) + ')' +
+          (isActive ? ' scale(' + activeScale + ')' : ''));
+        if (isActive) activeIdx = i;
+      }
+
+      var at = activeIdx >= 0 ? activeIdx : (prog > 0 ? prog - 1 : 0);
+      var lit = STONES[Math.min(7, Math.floor(at / (total / 8)))];
+      if (bloom) {
+        bloom.setAttribute('cx', beadPts[at].x.toFixed(2));
+        bloom.setAttribute('cy', beadPts[at].y.toFixed(2));
+        bloom.setAttribute('opacity', activeIdx >= 0 ? '1' : '0');
+      }
+      if (halo) {
+        halo.setAttribute('cx', beadPts[at].x.toFixed(2));
+        halo.setAttribute('cy', beadPts[at].y.toFixed(2));
+        halo.style.setProperty('--glow', ACTIVE_STONE.light);
+        halo.setAttribute('opacity', activeIdx >= 0 ? '1' : '0');
+      }
+
+      if (threadDone) threadDone.setAttribute('stroke-dashoffset', String(1 - Math.min(1, prog / total)));
+    }
+
+    return {
+      paint: function (prog, total) {
+        if (builtFor !== total) build(total);
+        paintStones(prog, total);
+      },
+      reset: function () { builtFor = -1; }
+    };
   }
 
-  function buildStrand(n) {
-    var g = geometry(n);
-    var r = g.r;
-    strandR = r;
-    svg.setAttribute('viewBox', g.viewBox);
-    while (svg.firstChild) svg.removeChild(svg.firstChild);
-
-    var defs = document.createElementNS(NS, 'defs');
-
-    STONES.forEach(function (s, i) {
-      defs.appendChild(radialDef('st' + i, '33%', '26%', '86%', [
-        [0, hexMix(s.base, s.light, 0.62), 1],
-        [0.20, hexMix(s.base, s.light, 0.30), 1],
-        [0.52, hexMix(s.base, s.light, 0.08), 1],
-        [0.82, hexMix(s.base, s.dark, 0.50), 1],
-        [1, hexMix(s.base, s.dark, 0.85), 1]
-      ]));
-      defs.appendChild(radialDef('dim' + i, '36%', '28%', '90%', [
-        [0, hexMix(s.base, '#0E0C14', 0.62), 1],
-        [0.55, hexMix(s.base, '#09080F', 0.80), 1],
-        [1, hexMix(s.dark, '#050409', 0.66), 1]
-      ]));
-      defs.appendChild(radialDef('refl' + i, '72%', '78%', '52%', [
-        [0, s.light, 0.20], [0.5, s.light, 0.07], [1, s.light, 0]
-      ]));
-    });
-
-    defs.appendChild(radialDef('stActive', '33%', '26%', '86%', [
-      [0, hexMix(ACTIVE_STONE.base, ACTIVE_STONE.light, 0.72), 1],
-      [0.20, hexMix(ACTIVE_STONE.base, ACTIVE_STONE.light, 0.42), 1],
-      [0.52, hexMix(ACTIVE_STONE.base, ACTIVE_STONE.light, 0.12), 1],
-      [0.82, hexMix(ACTIVE_STONE.base, ACTIVE_STONE.dark, 0.45), 1],
-      [1, hexMix(ACTIVE_STONE.base, ACTIVE_STONE.dark, 0.8), 1]
-    ]));
-    defs.appendChild(radialDef('specGrad', '50%', '50%', '50%', [
-      [0, '#ffffff', 0.95], [0.5, '#ffffff', 0.28], [1, '#ffffff', 0]
-    ]));
-    defs.appendChild(radialDef('shadowGrad', '50%', '50%', '50%', [
-      [0, '#000000', 0.62], [0.55, '#000000', 0.26], [1, '#000000', 0]
-    ]));
-    defs.appendChild(radialDef('bloomGrad', '50%', '50%', '50%', [
-      [0, '#FFF6E0', 0.34], [0.4, '#E7C583', 0.11], [1, '#E7C583', 0]
-    ]));
-    defs.appendChild(radialDef('ambientGrad', '50%', '50%', '50%', [
-      [0, '#E7C583', 0.10], [0.45, '#9C7BB6', 0.05], [1, '#000000', 0]
-    ]));
-    defs.appendChild(linearDef('threadGrad', [
-      [0, '#5E4525'], [0.5, '#8A6A38'], [1, '#C79A52']
-    ], '0', '1', '1', '0'));
-    defs.appendChild(linearDef('goldLine', [
-      [0, '#C79A52'], [1, '#F3DFB4']
-    ], '0', '1', '1', '0'));
-    svg.appendChild(defs);
-
-    // a breath of warm light behind the strand, so the stones sit in something
-    var xs = g.pts.map(function (p) { return p.x; });
-    var ys = g.pts.map(function (p) { return p.y; });
-    var cx = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2;
-    var cy = (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2;
-    var ambient = document.createElementNS(NS, 'ellipse');
-    ambient.setAttribute('cx', cx.toFixed(1));
-    ambient.setAttribute('cy', cy.toFixed(1));
-    ambient.setAttribute('rx', ((Math.max.apply(null, xs) - Math.min.apply(null, xs)) * 0.62).toFixed(1));
-    ambient.setAttribute('ry', ((Math.max.apply(null, ys) - Math.min.apply(null, ys)) * 0.95 + r * 6).toFixed(1));
-    ambient.setAttribute('fill', 'url(#ambientGrad)');
-    ambient.setAttribute('class', 'ambient');
-    svg.appendChild(ambient);
-
-    // the string: shadow, twisted thread, and a highlight along its top edge
-    var threadShadow = pathEl(g.d, 'thread-shadow');
-    threadShadow.setAttribute('transform', 'translate(0.7,1.5)');
-    svg.appendChild(threadShadow);
-
-    var thread = pathEl(g.d, 'thread');
-    thread.setAttribute('stroke-width', Math.max(1.2, Math.min(2.6, r * 0.6)).toFixed(2));
-    svg.appendChild(thread);
-
-    var threadHi = pathEl(g.d, 'thread-hi');
-    threadHi.setAttribute('stroke-width', Math.max(0.4, Math.min(0.8, r * 0.18)).toFixed(2));
-    threadHi.setAttribute('transform', 'translate(-0.35,-0.55)');
-    svg.appendChild(threadHi);
-
-    // the twist of the cord
-    var threadTwist = pathEl(g.d, 'thread-twist');
-    threadTwist.setAttribute('stroke-width', Math.max(0.45, Math.min(0.9, r * 0.2)).toFixed(2));
-    threadTwist.setAttribute('stroke-dasharray', (r * 0.55).toFixed(2) + ' ' + (r * 0.75).toFixed(2));
-    threadTwist.setAttribute('transform', 'translate(-0.2,-0.3)');
-    svg.appendChild(threadTwist);
-
-    threadDone = pathEl(g.d, 'thread thread-done');
-    threadDone.setAttribute('stroke-width', Math.max(1.2, Math.min(2.4, r * 0.6)).toFixed(2));
-    threadDone.setAttribute('pathLength', '1');
-    threadDone.setAttribute('stroke-dasharray', '1 1');
-    threadDone.setAttribute('stroke-dashoffset', '1');
-    svg.appendChild(threadDone);
-
-    beadPts = g.pts;
-    beads = g.pts.map(function (p, i) {
-      var jitter = 1 + (((i * 37) % 7) - 3) * 0.012;
-      return makeBead(p, r * jitter);
-    });
-
-    // bloom sits behind the lit bead
-    bloom = document.createElementNS(NS, 'circle');
-    bloom.setAttribute('class', 'bloom');
-    bloom.setAttribute('r', (r * 2.8).toFixed(2));
-    bloom.setAttribute('fill', 'url(#bloomGrad)');
-    svg.insertBefore(bloom, threadShadow);
-
-    halo = document.createElementNS(NS, 'circle');
-    halo.setAttribute('class', 'halo');
-    halo.setAttribute('r', (r * 2.5).toFixed(2));
-    svg.appendChild(halo);
-
-    builtFor = n;
-  }
+  var counterStrand = createStrand(svg, 'counter');
+  var sectionStrand = createStrand(svg2, 'section');
 
   /* ---------------- render ---------------- */
 
@@ -753,44 +858,7 @@
     var prog = progressNow();
     fillEl.style.width = (state.target === 'free' ? (prog / 33) * 100 : Math.min(100, (n / state.target) * 100)) + '%';
 
-    if (builtFor !== total) buildStrand(total);
-
-    var seg = Math.max(1, Math.ceil(total / 8));
-    var activeIdx = -1;
-    var activeScale = total <= 40 ? 1.42 : 1.7;
-    for (var i = 0; i < beads.length; i++) {
-      var b = beads[i];
-      var si = Math.min(7, Math.floor(i / (total / 8)));
-      var isDone = i < prog;
-      var isActive = i === prog && prog < total;
-      b.stone = si;
-      b.body.setAttribute('fill', isActive ? 'url(#stActive)' : (isDone ? 'url(#st' + si + ')' : 'url(#dim' + si + ')'));
-      b.crescent.setAttribute('stroke', isActive ? ACTIVE_STONE.light : STONES[si].light);
-      b.crescent.setAttribute('opacity', isActive ? '1' : (isDone ? '0.78' : '0.2'));
-      b.rim.setAttribute('stroke', (isDone || isActive) ? 'rgba(0,0,0,.62)' : 'rgba(0,0,0,.5)');
-      b.spec.setAttribute('opacity', isActive ? '1' : (isDone ? '0.78' : '0.18'));
-      b.shadow.setAttribute('opacity', isDone || isActive ? '1' : '0.55');
-      b.g.setAttribute('class', 'bead ' + (isDone ? 'done' : (isActive ? 'active' : 'todo')));
-      b.g.setAttribute('transform', 'translate(' + beadPts[i].x.toFixed(2) + ',' + beadPts[i].y.toFixed(2) + ')' +
-        (isActive ? ' scale(' + activeScale + ')' : ''));
-      if (isActive) activeIdx = i;
-    }
-
-    var at = activeIdx >= 0 ? activeIdx : (prog > 0 ? prog - 1 : 0);
-    var lit = STONES[Math.min(7, Math.floor(at / (total / 8)))];
-    if (bloom) {
-      bloom.setAttribute('cx', beadPts[at].x.toFixed(2));
-      bloom.setAttribute('cy', beadPts[at].y.toFixed(2));
-      bloom.setAttribute('opacity', activeIdx >= 0 ? '1' : '0');
-    }
-    if (halo) {
-      halo.setAttribute('cx', beadPts[at].x.toFixed(2));
-      halo.setAttribute('cy', beadPts[at].y.toFixed(2));
-      halo.style.setProperty('--glow', ACTIVE_STONE.light);
-      halo.setAttribute('opacity', activeIdx >= 0 ? '1' : '0');
-    }
-
-    if (threadDone) threadDone.setAttribute('stroke-dashoffset', String(1 - Math.min(1, prog / total)));
+    counterStrand.paint(prog, total);
 
     var stoneIdx = Math.min(7, Math.floor(Math.min(prog, total - 1) / (total / 8)));
     stoneEl.textContent = STONES[stoneIdx].name + ' · ' + (stoneIdx + 1) + '/8';
@@ -833,7 +901,7 @@
   }
 
   function tap() {
-    if (locked || anyOverlayOpen()) return;
+    if (routeName !== 'counter' || locked || anyOverlayOpen()) return;
     Sound.unlock();
     var n = count() + 1;
     setCount(n);
@@ -898,7 +966,7 @@
     if (entry && t !== 'free') entry.count = Number(t);
     if (had) setCount(0);
     save();
-    builtFor = -1;
+    counterStrand.reset();
     paint();
     renderDhikrList();
     renderManage();
@@ -912,7 +980,7 @@
     // each dhikr carries its own count, so switching to it sets the target
     if (typeof entry.count === 'number') state.target = entry.count;
     save();
-    builtFor = -1;
+    counterStrand.reset();
     paint();
     closeSheet();
   }
@@ -934,7 +1002,7 @@
     state = undoSnapshot;
     undoSnapshot = null;
     save();
-    builtFor = -1;
+    counterStrand.reset();
     paint();
     renderDhikrList();
     renderManage();
@@ -1234,6 +1302,356 @@
     sheetToast(wasNew ? 'تمت إضافة الذكر' : 'تم حفظ التعديل', false);
   }
 
+
+  /* ---------------- sections ---------------- */
+
+  // The morning and the evening adhkar. The words are the Flutter app's own
+  // asset files, copied here as they are: both builds read the same text, the
+  // same counts and the same source lines, and nothing is retyped.
+  var SECTION_FILES = [
+    { id: 'morning', name: 'أذكار الصباح', file: 'adhkar/morning.json' },
+    { id: 'evening', name: 'أذكار المساء', file: 'adhkar/evening.json' }
+  ];
+
+  var SECTIONS = {};
+  var sectionsLoading = true;
+  var openSectionId = null;
+  var routeName = 'home';
+  var sectionFlashTimer = null;
+  var paintedIndex = -1;
+  var SEC_HINT = 'اضغط في أي مكان';
+
+  // a section file, read the way the Flutter build reads the same file: an
+  // item with no words or no positive count is not an item
+  function readSection(spec, text) {
+    var data = null;
+    try { data = JSON.parse(text); } catch (e) { return null; }
+    if (!data || Object.prototype.toString.call(data.items) !== '[object Array]') return null;
+
+    var items = [];
+    for (var i = 0; i < data.items.length; i++) {
+      var raw = data.items[i];
+      if (!raw || typeof raw !== 'object') continue;
+      var words = String(raw.text == null ? '' : raw.text).trim();
+      var count = wholeNumber(raw.count);
+      if (!words || count === null || count < 1) continue;
+      var order = wholeNumber(raw.order);
+      items.push({
+        id: String(raw.id == null ? '' : raw.id).trim() || 'item-' + (i + 1),
+        order: order === null ? i + 1 : order,
+        text: words,
+        count: Math.min(MAX_COUNT, count),
+        source: String(raw.source == null ? '' : raw.source).trim()
+      });
+    }
+    if (!items.length) return null;
+    return { id: spec.id, name: String(data.name || spec.name).trim() || spec.name, items: items };
+  }
+
+  // a section whose file is missing is not offered as empty: it is not ready
+  function loadSections() {
+    var pending = SECTION_FILES.length;
+    function settle() {
+      pending--;
+      if (pending > 0) return;
+      sectionsLoading = false;
+      if (routeName === 'home') renderHome();
+      if (routeName === 'section') paintSection();
+    }
+
+    SECTION_FILES.forEach(function (spec) {
+      fetch(spec.file, { cache: 'force-cache' })
+        .then(function (r) {
+          if (!r.ok) throw new Error('http ' + r.status);
+          return r.text();
+        })
+        .then(function (text) {
+          var section = readSection(spec, text);
+          if (section) SECTIONS[spec.id] = section;
+        })
+        .catch(function () {})
+        .then(settle, settle);
+    });
+  }
+
+  function sectionOf(id) { return SECTIONS[id] || null; }
+
+  function itemAt(section, index) {
+    if (!section || index < 0 || index >= section.items.length) return null;
+    return section.items[index];
+  }
+
+  // where he got to in one section, as the record keeps it
+  function sessionOf(id) {
+    var stored = state.sessions && state.sessions[id];
+    if (!stored) return { index: 0, count: 0 };
+    return stored;
+  }
+
+  function setSession(id, index, count) {
+    if (!state.sessions) state.sessions = {};
+    state.sessions[id] = { index: index, count: count };
+    save();
+  }
+
+  function sectionIsDone(section) {
+    return sessionOf(section.id).index >= section.items.length;
+  }
+
+  function sectionDoneCount(section) {
+    var index = sessionOf(section.id).index;
+    if (index < 0) return 0;
+    return Math.min(index, section.items.length);
+  }
+
+  /* ---------------- the sections list ---------------- */
+
+  var ICON_TICK = '<svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6.5 9.6 17 4 11.6"/></svg>';
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function sectionCard(title, subtitle, opts) {
+    opts = opts || {};
+    var card = el('button', 's-card' + (opts.finished ? ' is-done' : '') + (opts.onTap ? '' : ' is-off'));
+    card.type = 'button';
+    if (opts.onTap) card.addEventListener('click', function (e) { e.stopPropagation(); opts.onTap(); });
+    else card.disabled = true;
+
+    var head = el('div', 's-head');
+    head.appendChild(el('span', 's-title', title));
+    if (opts.finished) {
+      var tick = el('span', 's-tick');
+      tick.innerHTML = ICON_TICK;
+      head.appendChild(tick);
+    }
+    if (opts.action) head.appendChild(el('span', 's-action', opts.action));
+    card.appendChild(head);
+
+    card.appendChild(el('p', 's-sub', subtitle));
+
+    if (typeof opts.fraction === 'number') {
+      var bar = el('div', 's-bar');
+      var fill = el('i');
+      fill.style.width = Math.round(Math.max(0, Math.min(1, opts.fraction)) * 100) + '%';
+      bar.appendChild(fill);
+      card.appendChild(bar);
+    }
+    if (opts.note) card.appendChild(el('p', 's-note', opts.note));
+
+    return card;
+  }
+
+  function renderHome() {
+    if (!homeListEl) return;
+    homeListEl.innerHTML = '';
+
+    SECTION_FILES.forEach(function (spec) {
+      var section = sectionOf(spec.id);
+      if (!section) {
+        homeListEl.appendChild(sectionCard(
+          spec.name,
+          sectionsLoading ? 'لحظة…' : 'النص لسه بيتأكد',
+          {
+            note: sectionsLoading ? '' : 'ما ينفعش نعرض نص ديني قبل ما نتأكد منه من نسخة منشورة'
+          }
+        ));
+        return;
+      }
+      var done = sectionDoneCount(section);
+      homeListEl.appendChild(sectionCard(
+        section.name,
+        sectionIsDone(section) ? 'خلصت الأذكار' : done + ' من ' + section.items.length,
+        {
+          finished: sectionIsDone(section),
+          fraction: section.items.length ? done / section.items.length : 0,
+          action: 'افتح',
+          onTap: function () { go('#/s/' + section.id); }
+        }
+      ));
+    });
+
+    homeListEl.appendChild(sectionCard(
+      'تسبيح',
+      'العدّاد المفتوح · ' + state.adhkar.length + ' أذكار',
+      { action: 'افتح العدّاد', onTap: function () { go('#/t'); } }
+    ));
+  }
+
+  /* ---------------- one section ---------------- */
+
+  function flashSection(text) {
+    secHintText.textContent = text;
+    secHint.classList.add('live');
+    clearTimeout(sectionFlashTimer);
+    sectionFlashTimer = setTimeout(function () {
+      secHintText.textContent = SEC_HINT;
+      secHint.classList.remove('live');
+    }, 1600);
+  }
+
+  function paintSection() {
+    var section = sectionOf(openSectionId);
+
+    if (!section) {
+      secStage.hidden = true;
+      secDone.hidden = false;
+      secName.textContent = '';
+      secPos.textContent = '';
+      secDoneName.textContent = '';
+      secDoneBody.textContent = sectionsLoading ? 'لحظة…' : 'النص لسه بيتأكد';
+      secDoneCount.textContent = '';
+      secAgain.hidden = true;
+      return;
+    }
+
+    secName.textContent = section.name;
+    secAgain.hidden = false;
+
+    var progress = sessionOf(section.id);
+    var item = itemAt(section, progress.index);
+
+    // the last item leaves the section finished, not wrapping round
+    if (!item) {
+      secStage.hidden = true;
+      secDone.hidden = false;
+      secPos.textContent = '';
+      secDoneName.textContent = section.name;
+      secDoneBody.textContent = 'خلّصت ' + section.name + ' كلها.';
+      secDoneCount.textContent = section.items.length + ' من ' + section.items.length;
+      paintedIndex = -1;
+      return;
+    }
+
+    secStage.hidden = false;
+    secDone.hidden = true;
+    secPos.textContent = (progress.index + 1) + ' / ' + section.items.length;
+
+    secText.textContent = item.text;
+    secText.classList.toggle('long', item.text.length > 34 && item.text.length <= 80);
+    secText.classList.toggle('xlong', item.text.length > 80);
+
+    secSource.textContent = item.source;
+    secSource.hidden = !item.source;
+
+    secCount.textContent = progress.count.toLocaleString('en-US');
+    secCount.classList.toggle('small', progress.count >= 1000);
+    secTarget.textContent = '/ ' + item.count;
+    secFill.style.width = Math.min(100, (progress.count / item.count) * 100) + '%';
+
+    // the strand draws at most a hundred stones; a longer count keeps its
+    // real number on the counter and its shape on the strand
+    var stones = Math.min(100, item.count);
+    var lit = Math.round((progress.count / item.count) * stones);
+    if (lit < 0) lit = 0;
+    if (lit > stones) lit = stones;
+    sectionStrand.paint(lit, stones);
+
+    if (paintedIndex !== progress.index) {
+      paintedIndex = progress.index;
+      if (secTextWrap) secTextWrap.scrollTop = 0;
+    }
+
+    secPrev.disabled = progress.index <= 0;
+    secNext.disabled = progress.index + 1 >= section.items.length;
+
+    clearTimeout(sectionFlashTimer);
+    secHintText.textContent = SEC_HINT;
+    secHint.classList.remove('live');
+  }
+
+  function popSectionCount() {
+    secCount.classList.remove('pop');
+    void secCount.offsetWidth;
+    secCount.classList.add('pop');
+    setTimeout(function () { secCount.classList.remove('pop'); }, 170);
+  }
+
+  // one tap on a section: the item counts to its own number, then the section
+  // moves on and the next item starts at zero. Nothing is spoken: only the
+  // tasbih has his recordings.
+  function sectionTap() {
+    var section = sectionOf(openSectionId);
+    if (!section || anyOverlayOpen()) return;
+
+    var progress = sessionOf(section.id);
+    var item = itemAt(section, progress.index);
+    if (!item) return;
+
+    var counted = progress.count + 1;
+    var finishedItem = counted >= item.count;
+    var nextIndex = finishedItem ? progress.index + 1 : progress.index;
+    var nextCount = finishedItem ? 0 : counted;
+
+    setSession(section.id, nextIndex, nextCount);
+    popSectionCount();
+    buzz(12);
+    paintSection();
+
+    if (!finishedItem) return;
+    if (nextIndex >= section.items.length) {
+      flashSection('خلصت الأذكار');
+      Sound.chime();
+      buzz([0, 70, 60, 70, 60, 150]);
+    } else {
+      flashSection('تمّت · اللي بعده');
+      buzz([0, 26, 40, 26]);
+    }
+  }
+
+  // skips to another item without counting anything
+  function sectionMove(index) {
+    var section = sectionOf(openSectionId);
+    if (!section || !itemAt(section, index)) return;
+    var progress = sessionOf(section.id);
+    if (progress.index === index && progress.count === 0) return;
+    setSession(section.id, index, 0);
+    paintSection();
+  }
+
+  // starts the section over; the counter and the other sections keep theirs
+  function sectionReset() {
+    var section = sectionOf(openSectionId);
+    if (!section) return;
+    var progress = sessionOf(section.id);
+    if (progress.index === 0 && progress.count === 0) { paintSection(); return; }
+    setSession(section.id, 0, 0);
+    paintSection();
+  }
+
+  /* ---------------- which screen ---------------- */
+
+  function parseHash() {
+    var hash = String(location.hash || '');
+    if (hash.indexOf('#/s/') === 0) return { name: 'section', id: hash.slice(4) };
+    if (hash === '#/t') return { name: 'counter' };
+    return { name: 'home' };
+  }
+
+  // every move is a history entry, so the phone's back gesture walks back
+  function go(hash) {
+    if (String(location.hash || '') === hash) { route(); return; }
+    location.hash = hash;
+  }
+
+  function route() {
+    var next = parseHash();
+    routeName = next.name;
+    openSectionId = next.name === 'section' ? next.id : null;
+
+    app.hidden = next.name !== 'counter';
+    homeEl.hidden = next.name !== 'home';
+    sectionEl.hidden = next.name !== 'section';
+
+    if (next.name === 'counter') paint();
+    if (next.name === 'home') renderHome();
+    if (next.name === 'section') paintSection();
+  }
+
   /* ---------------- events ---------------- */
 
   app.addEventListener('pointerdown', function (e) {
@@ -1249,9 +1667,11 @@
       if (typing) return;
       if (t.closest && t.closest('button')) return;
       e.preventDefault();
-      tap();
+      if (routeName === 'section') sectionTap();
+      else tap();
     }
     if (e.key === 'Escape') {
+      if (routeName === 'section') { go('#/'); return; }
       if (!editor.hidden) { closeEditor(); return; }
       if (!manage.hidden) { closeManage(); return; }
       closeSheet();
@@ -1288,21 +1708,46 @@
   editorCount.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); saveEditor(); }
   });
+  $('homeBtn').addEventListener('click', function (e) { e.stopPropagation(); go('#/'); });
+  $('secBack').addEventListener('click', function (e) { e.stopPropagation(); go('#/'); });
+  $('secDoneBack').addEventListener('click', function (e) { e.stopPropagation(); go('#/'); });
+  secReset.addEventListener('click', function (e) { e.stopPropagation(); sectionReset(); });
+  secAgain.addEventListener('click', function (e) { e.stopPropagation(); sectionReset(); });
+  secPrev.addEventListener('click', function (e) {
+    e.stopPropagation();
+    sectionMove(sessionOf(openSectionId).index - 1);
+  });
+  secNext.addEventListener('click', function (e) {
+    e.stopPropagation();
+    sectionMove(sessionOf(openSectionId).index + 1);
+  });
+  sectionEl.addEventListener('pointerdown', function (e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    if (e.target.closest('button, a, input, textarea')) return;
+    sectionTap();
+  }, { passive: true });
+  window.addEventListener('hashchange', route);
+
   $('againBtn').addEventListener('click', function (e) { e.stopPropagation(); closeDone(true); });
   $('keepBtn').addEventListener('click', function (e) { e.stopPropagation(); closeDone(false); });
   undoBtn.addEventListener('click', function (e) { e.stopPropagation(); doUndo(); });
 
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) paint();
+    if (document.hidden) return;
+    if (routeName === 'section') paintSection();
+    else if (routeName === 'counter') paint();
   });
 
   /* ---------------- boot ---------------- */
 
   renderDhikrList();
   renderManage();
+  renderHome();
   paint();
   paintMute();
   Sound.warm();
+  loadSections();
+  route();
 
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     window.addEventListener('load', function () {
@@ -1332,6 +1777,14 @@
     openEditor: openEditor,
     saveEditor: saveEditor,
     closeEditor: closeEditor,
-    undo: doUndo
+    undo: doUndo,
+    go: go,
+    route: route,
+    openSection: function (id) { go('#/s/' + id); },
+    sectionTap: sectionTap,
+    sectionMove: sectionMove,
+    sectionReset: sectionReset,
+    sessions: function () { return state.sessions; },
+    sections: function () { return SECTIONS; }
   };
 })();
