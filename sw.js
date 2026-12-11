@@ -1,5 +1,5 @@
 /* Sebha service worker — offline first, one cache version */
-const CACHE = 'sebha-v15';
+const CACHE = 'sebha-v17';
 const ASSETS = [
   './',
   './amiri-v30-7a-npd8-x-p-rt-7-jk-woff2.woff2',
