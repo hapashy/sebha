@@ -17,6 +17,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 
 html,body{height:100%;margin:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 
 body{
   position:fixed;
@@ -38,6 +39,10 @@ body{
   position:relative;
   height:100%;
   isolation:isolate;
+  /* the warm glow behind the screens is painted past their edges; without
+     this the document is wider than the window and iOS zooms into a slice */
+  overflow:hidden;
+  overflow:clip;
 }
 
 .app{
@@ -78,7 +83,6 @@ body{
   position:relative;
   display:flex;
   align-items:flex-start;
-  justify-content:space-between;
   gap:10px;
   flex:0 0 auto;
 }
@@ -114,14 +118,15 @@ body{
   background:rgba(247,240,228,.015);
 }
 
-/* centred over the bar, and never covering the buttons beside it */
+/* the name and its source sit between the buttons in normal flow: however
+   many lines the source takes, the bar grows and the stage starts below it */
 .dhikr-head{
-  position:absolute;
-  top:0;
-  left:50%;
-  transform:translateX(-50%);
-  width:calc(100% - 176px);
-  max-width:280px;
+  flex:1 1 auto;
+  min-width:0;
+  align-self:stretch;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
   text-align:center;
   padding-top:2px;
   pointer-events:none;
@@ -133,6 +138,9 @@ body{
   font-weight:600;
   letter-spacing:.01em;
   color:var(--cream);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
 }
 
 .dhikr-source{
@@ -151,13 +159,37 @@ body{
 .stage{
   position:relative;
   flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  outline:none;
+}
+
+/* the content is centred while it fits, and scrolls inside the stage instead
+   of painting over the dhikr's name and source line when it does not */
+/* auto margins centre the content while it fits and let it start at the top
+   when it does not, so a tall screen is never cut off above the fold */
+.stage-inner{
+  min-height:100%;
   display:flex;
   flex-direction:column;
   align-items:center;
-  justify-content:center;
+  justify-content:flex-start;
   gap:2px;
-  min-height:0;
-  outline:none;
+  padding:4px 0;
+}
+.stage-inner > :first-child{margin-top:auto}
+.stage-inner > :last-child{margin-bottom:auto}
+
+.strandwrap{
+  flex:0 0 auto;
+  width:100%;
+  max-width:420px;
+  height:min(240px,32vh);
+  display:flex;
+  align-items:center;
+  justify-content:center;
 }
 
 .dhikr-text{
@@ -219,10 +251,8 @@ body{
 .strand{
   display:block;
   width:100%;
-  max-width:420px;
-  height:auto;
-  overflow:visible;
-  margin-top:-2px;
+  height:100%;
+  overflow:hidden;
 }
 
 .ambient{pointer-events:none}
@@ -283,7 +313,7 @@ body{
 }
 
 .stone{
-  margin:-4px 0 0;
+  margin:2px 0 0;
   font-size:11px;
   letter-spacing:.06em;
   color:rgba(247,240,228,.30);
@@ -532,6 +562,15 @@ body{
   .dhikr-text{font-size:clamp(20px,6.4vw,26px);line-height:1.7}
   .count{font-size:clamp(62px,20vw,88px)}
   .progress{margin:10px 0 2px}
+  .strandwrap{height:min(190px,26vh)}
+}
+
+/* a phone held sideways, or a small screen with the browser chrome open */
+@media (max-height:600px){
+  .stage-inner{padding:0}
+  .strandwrap{height:min(140px,24vh)}
+  .sec-stage .strandwrap{height:min(120px,22vh)}
+  .stone{font-size:10px}
 }
 
 /* ---------- the list: picker head, manage screen, editor ---------- */
@@ -985,7 +1024,11 @@ body{
   gap:2px;
   outline:none;
   padding-top:10px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
 }
+
+.sec-stage .strandwrap{height:min(210px,26vh);max-width:360px}
 .sec-stage[hidden]{display:none}
 
 .sec-textwrap{
@@ -994,15 +1037,33 @@ body{
   width:100%;
   overflow-y:auto;
   overscroll-behavior:contain;
-  padding:2px;
+  padding:2px 2px 6px;
+  -webkit-mask-image:none;
+  mask-image:none;
+}
+/* a long item keeps going past the fold: the fade says so instead of
+   looking like the words were cut off */
+.sec-textwrap.fade-bottom{
+  -webkit-mask-image:linear-gradient(to bottom, #000 calc(100% - 26px), rgba(0,0,0,.15));
+  mask-image:linear-gradient(to bottom, #000 calc(100% - 26px), rgba(0,0,0,.15));
+}
+.sec-textwrap.fade-top.fade-bottom{
+  -webkit-mask-image:linear-gradient(to bottom, rgba(0,0,0,.15), #000 22px, #000 calc(100% - 26px), rgba(0,0,0,.15));
+  mask-image:linear-gradient(to bottom, rgba(0,0,0,.15), #000 22px, #000 calc(100% - 26px), rgba(0,0,0,.15));
+}
+.sec-textwrap.fade-top{
+  -webkit-mask-image:linear-gradient(to bottom, rgba(0,0,0,.15), #000 22px);
+  mask-image:linear-gradient(to bottom, rgba(0,0,0,.15), #000 22px);
 }
 .sec-inner{
   min-height:100%;
   display:flex;
   flex-direction:column;
-  justify-content:center;
+  justify-content:flex-start;
   align-items:center;
 }
+.sec-inner > :first-child{margin-top:auto}
+.sec-inner > :last-child{margin-bottom:auto}
 .sec-inner .dhikr-text{margin:0}
 
 .sec-source{

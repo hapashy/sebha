@@ -1555,6 +1555,7 @@
       paintedIndex = progress.index;
       if (secTextWrap) secTextWrap.scrollTop = 0;
     }
+    updateTextFade();
 
     secPrev.disabled = progress.index <= 0;
     secNext.disabled = progress.index + 1 >= section.items.length;
@@ -1562,6 +1563,15 @@
     clearTimeout(sectionFlashTimer);
     secHintText.textContent = SEC_HINT;
     secHint.classList.remove('live');
+  }
+
+  // a long item scrolls inside its own area; the fade shows there is more
+  function updateTextFade() {
+    if (!secTextWrap) return;
+    var over = secTextWrap.scrollHeight - secTextWrap.clientHeight > 2;
+    var atEnd = secTextWrap.scrollTop + secTextWrap.clientHeight >= secTextWrap.scrollHeight - 2;
+    secTextWrap.classList.toggle('fade-bottom', over && !atEnd);
+    secTextWrap.classList.toggle('fade-top', over && secTextWrap.scrollTop > 2);
   }
 
   function popSectionCount() {
@@ -1727,6 +1737,7 @@
     sectionTap();
   }, { passive: true });
   window.addEventListener('hashchange', route);
+  if (secTextWrap) secTextWrap.addEventListener('scroll', updateTextFade, { passive: true });
 
   $('againBtn').addEventListener('click', function (e) { e.stopPropagation(); closeDone(true); });
   $('keepBtn').addEventListener('click', function (e) { e.stopPropagation(); closeDone(false); });

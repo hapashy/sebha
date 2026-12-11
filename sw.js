@@ -1,5 +1,5 @@
 /* Sebha service worker — offline first, one cache version */
-const CACHE = 'sebha-v16';
+const CACHE = 'sebha-v18';
 const ASSETS = [
   './',
   './amiri-v30-7a-npd8-x-p-rt-7-jk-woff2.woff2',
@@ -8,7 +8,7 @@ const ASSETS = [
   './amiri-v30-7acnpd8-x-p2-ka-zp5g-b-woff2.woff2',
   './adhkar/evening.json',
   './adhkar/morning.json',
-  './app.css?v=15',
+  './app.css?v=16',
   './audio/istighfar.mp3',
   './audio/salawat.mp3',
   './audio/subhan.mp3',
@@ -16,12 +16,12 @@ const ASSETS = [
   './audio/tahlil.mp3',
   './audio/takbir.mp3',
   './audio/tasbih.mp3',
-  './app.js?v=15',
+  './app.js?v=16',
   './apple-touch-icon.png',
   './cairo-v31-c1n-6-kvangt-mp-dkhzf-5lk-sc-iy-8p4-woff2.woff2',
   './cairo-v31-c1n-6-kvangt-mp-dkhzf-5lk-sc-yy-8p4-1-woff2.woff2',
   './done.wav',
-  './fonts.css?v=15',
+  './fonts.css?v=16',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png',

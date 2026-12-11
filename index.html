@@ -14,8 +14,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="fonts.css?v=15">
-<link rel="stylesheet" href="app.css?v=15">
+<link rel="stylesheet" href="fonts.css?v=16">
+<link rel="stylesheet" href="app.css?v=16">
 </head>
 <body>
 <div class="shell">
@@ -68,7 +68,9 @@
 
       <div class="progress" aria-hidden="true"><i id="secFill"></i></div>
 
-      <svg class="strand" id="secStrand" viewBox="0 0 360 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+      <div class="strandwrap">
+        <svg class="strand" id="secStrand" viewBox="0 0 360 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+      </div>
 
       <div class="sec-nav">
         <button class="textbtn" id="secPrev" type="button">السابق</button>
@@ -147,18 +149,22 @@
     </header>
 
     <main class="stage" id="stage" role="button" tabindex="0" aria-label="اضغط للتسبيح">
-      <p class="dhikr-text" id="dhikrText">سُبْحَانَ اللَّهِ</p>
+      <div class="stage-inner">
+        <p class="dhikr-text" id="dhikrText">سُبْحَانَ اللَّهِ</p>
 
-      <div class="counter" id="counter">
-        <span class="count" id="count">0</span>
-        <span class="target" id="targetLabel">/ 33</span>
+        <div class="counter" id="counter">
+          <span class="count" id="count">0</span>
+          <span class="target" id="targetLabel">/ 33</span>
+        </div>
+
+        <div class="progress" aria-hidden="true"><i id="progressFill"></i></div>
+
+        <div class="strandwrap">
+          <svg class="strand" id="strand" viewBox="0 0 360 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+        </div>
+
+        <p class="stone" id="stoneLabel">لازورد · 1/8</p>
       </div>
-
-      <div class="progress" aria-hidden="true"><i id="progressFill"></i></div>
-
-      <svg class="strand" id="strand" viewBox="0 0 360 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
-
-      <p class="stone" id="stoneLabel">لازورد · 1/8</p>
     </main>
 
     <footer class="controls">
@@ -244,6 +250,6 @@
 
 </div>
 
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
