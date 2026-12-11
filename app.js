@@ -1718,8 +1718,28 @@
     location.hash = hash;
   }
 
+  // the way back to the list, from a section or from the counter. When the app
+  // itself opened this screen it steps back in history, so the button and the
+  // phone's back gesture cannot disagree; opened by link, it replaces the entry
+  // instead of stacking one more.
+  function goHome() {
+    if (previousRoute === 'home') {
+      window.history.back();
+      return;
+    }
+    if (String(location.hash || '') === '#/' || location.hash === '') { route(); return; }
+    location.replace('#/');
+  }
+
+  var previousRoute = null;
+  var routed = false;
+
   function route() {
     var next = parseHash();
+    // the first route is not a move inside the app: a section opened by link
+    // has nowhere to step back to
+    previousRoute = routed ? routeName : null;
+    routed = true;
     routeName = next.name;
     openSectionId = next.name === 'section' ? next.id : null;
 
@@ -1751,7 +1771,7 @@
       else tap();
     }
     if (e.key === 'Escape') {
-      if (routeName === 'section') { go('#/'); return; }
+      if (routeName === 'section' || routeName === 'counter') { goHome(); return; }
       if (!editor.hidden) { closeEditor(); return; }
       if (!manage.hidden) { closeManage(); return; }
       closeSheet();
@@ -1788,9 +1808,9 @@
   editorCount.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); saveEditor(); }
   });
-  $('homeBtn').addEventListener('click', function (e) { e.stopPropagation(); go('#/'); });
-  $('secBack').addEventListener('click', function (e) { e.stopPropagation(); go('#/'); });
-  $('secDoneBack').addEventListener('click', function (e) { e.stopPropagation(); go('#/'); });
+  $('homeBtn').addEventListener('click', function (e) { e.stopPropagation(); goHome(); });
+  $('secBack').addEventListener('click', function (e) { e.stopPropagation(); goHome(); });
+  $('secDoneBack').addEventListener('click', function (e) { e.stopPropagation(); goHome(); });
   secReset.addEventListener('click', function (e) { e.stopPropagation(); sectionReset(); });
   secAgain.addEventListener('click', function (e) { e.stopPropagation(); sectionReset(); });
   secPrev.addEventListener('click', function (e) {
@@ -1860,6 +1880,7 @@
     closeEditor: closeEditor,
     undo: doUndo,
     go: go,
+    goHome: goHome,
     route: route,
     openSection: function (id) { go('#/s/' + id); },
     sectionTap: sectionTap,
