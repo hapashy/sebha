@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<title>سبحة — عدّاد الذكر</title>
+<meta name="description" content="سبحة رقمية: اختر الذكر، وكل ضغطة تُسمعك الذكر بصوتك. اهتزاز وعدّاد يحفظ تقدمك.">
+<meta name="theme-color" content="#08060C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="سبحة">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="stylesheet" href="fonts.css?v=14">
+<link rel="stylesheet" href="app.css?v=14">
+</head>
+<body>
+<div class="app" id="app">
+
+  <header class="topbar">
+    <div class="topbar-side">
+      <button class="iconbtn" id="resetBtn" type="button" aria-label="تصفير العداد">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/>
+          <path d="M3.2 4.6v4.2h4.2"/>
+        </svg>
+      </button>
+
+      <button class="iconbtn" id="muteBtn" type="button" aria-label="كتم الصوت" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 9.6h3.1L12 5.8v12.4L7.1 14.4H4z" fill="currentColor" stroke="none"/>
+          <g class="sound-on">
+            <path d="M15.2 9.3a3.9 3.9 0 0 1 0 5.4"/>
+            <path d="M17.7 6.9a7.2 7.2 0 0 1 0 10.2"/>
+          </g>
+          <g class="sound-off">
+            <path d="M15.4 9.8l4.8 4.4"/>
+            <path d="M20.2 9.8l-4.8 4.4"/>
+          </g>
+        </svg>
+      </button>
+    </div>
+
+    <div class="dhikr-head">
+      <h1 class="dhikr-name" id="dhikrName">تسبيح</h1>
+      <p class="dhikr-source" id="dhikrSource"></p>
+    </div>
+
+    <div class="topbar-side end">
+      <button class="iconbtn" id="pickBtn" type="button" aria-label="تغيير الذكر">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 6h16M4 12h16M4 18h10"/>
+          <circle cx="18.5" cy="18" r="1.4" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage" role="button" tabindex="0" aria-label="اضغط للتسبيح">
+    <p class="dhikr-text" id="dhikrText">سُبْحَانَ اللَّهِ</p>
+
+    <div class="counter" id="counter">
+      <span class="count" id="count">0</span>
+      <span class="target" id="targetLabel">/ 33</span>
+    </div>
+
+    <div class="progress" aria-hidden="true"><i id="progressFill"></i></div>
+
+    <svg class="strand" id="strand" viewBox="0 0 360 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+
+    <p class="stone" id="stoneLabel">لازورد · 1/8</p>
+  </main>
+
+  <footer class="controls">
+    <div class="targets" id="targetChips" role="group" aria-label="هدف العدد"></div>
+    <p class="hint" id="hint"><span id="hintText">اضغط في أي مكان للتسبيح</span><button class="hint-undo" id="undoBtn" type="button" hidden>تراجع</button></p>
+  </footer>
+
+  <!-- dhikr picker -->
+  <div class="sheet" id="sheet" hidden>
+    <div class="backdrop" data-close="1"></div>
+    <div class="panel" role="dialog" aria-modal="true" aria-label="اختر الذكر">
+      <div class="grab" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 class="sheet-title">الذكر</h2>
+        <button class="linkbtn" id="manageBtn" type="button">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg>
+          أذكاري
+        </button>
+      </div>
+      <div class="dhikr-list" id="dhikrList"></div>
+    </div>
+  </div>
+
+  <!-- the list itself: add, edit, reorder, reset -->
+  <div class="sheet sheet-manage" id="manage" hidden>
+    <div class="backdrop" data-close="manage"></div>
+    <div class="panel" role="dialog" aria-modal="true" aria-label="أذكاري">
+      <div class="grab" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 class="sheet-title">أذكاري</h2>
+        <button class="linkbtn" id="manageDoneBtn" type="button">تم</button>
+      </div>
+      <p class="manage-hint">اسحب من المقبض لترتيب الأذكار. اضغط على الذكر تعدّل عدده، واللي ضفته إنت تقدر تعدّل نصه كمان.</p>
+      <div class="manage-list" id="manageList"></div>
+      <div class="manage-foot">
+        <div class="m-toast" id="manageToast" hidden><span id="manageToastText"></span><button class="m-undo" id="manageUndo" type="button" hidden>تراجع</button></div>
+        <div class="manage-actions">
+          <button class="btn btn-primary" id="addDhikrBtn" type="button">أضف ذكرًا</button>
+          <button class="btn btn-ghost" id="resetAdhkarBtn" type="button">ترجيع الأصل</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- add or edit one dhikr -->
+  <div class="editor" id="editor" hidden>
+    <div class="editor-backdrop" data-close="editor"></div>
+    <div class="editor-card" role="dialog" aria-modal="true" aria-label="الذكر">
+      <p class="editor-title" id="editorTitle">ذكر جديد</p>
+      <label class="field">
+        <span class="field-label">الذكر</span>
+        <textarea id="editorText" rows="2" maxlength="400" placeholder="اكتب الذكر هنا"></textarea>
+      </label>
+      <label class="field">
+        <span class="field-label">العدد</span>
+        <input id="editorCount" type="number" inputmode="numeric" min="1" max="100000" step="1" value="33">
+      </label>
+      <p class="editor-note" id="editorNote"></p>
+      <p class="editor-error" id="editorError" hidden></p>
+      <div class="editor-actions">
+        <button class="btn btn-primary" id="editorSave" type="button">حفظ</button>
+        <button class="btn btn-ghost" id="editorCancel" type="button">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- completion -->
+  <div class="overlay" id="done" hidden>
+    <div class="done-card" role="dialog" aria-modal="true" aria-label="تمّ العدد">
+      <div class="ornament" aria-hidden="true"></div>
+      <p class="done-eyebrow">تمّت</p>
+      <p class="done-count" id="doneCount">33</p>
+      <p class="done-line" id="doneLine">تسبيحة</p>
+      <p class="done-payoff" id="donePayoff" hidden></p>
+      <p class="done-source" id="doneSource"></p>
+      <div class="done-actions">
+        <button class="btn btn-primary" id="againBtn" type="button">دورة جديدة</button>
+        <button class="btn btn-ghost" id="keepBtn" type="button">استمر</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="app.js?v=14"></script>
+</body>
+</html>
