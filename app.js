@@ -212,6 +212,7 @@
 
   var state = loadState();
   var locked = false;
+  var mutedNudged = false;
   var undoSnapshot = null;
   var toastTimer = null;
 
@@ -326,6 +327,16 @@
     var live = null;
     var sources = window.__SEBHA_SOUNDS || { tick: 'tick.wav', done: 'done.wav' };
 
+    // iOS puts WebAudio in the ambient audio session, the one the ring/silent
+    // switch silences. A media element takes the playback session instead, the
+    // one his recordings come out of, so the clips are played as media
+    // elements and the decoded buffers stay as the fallback for a browser that
+    // will not play them that way.
+    var media = {};
+    var playing = null;
+    var mediaBlocked = false;
+    var mediaOk = typeof window.Audio === 'function';
+
     function audio() {
       if (ctx) return ctx;
       var AC = window.AudioContext || window.webkitAudioContext;
@@ -354,6 +365,51 @@
           .then(function (buf) { store(name, buf); })
           .catch(function () {});
       } catch (e) {}
+    }
+
+    // one media element per clip, kept so a repeat tap restarts it at once
+    function mediaFor(name, url) {
+      if (!mediaOk || !url) return null;
+      var el = media[name];
+      if (el) return el;
+      try {
+        el = new window.Audio();
+        el.preload = 'auto';
+        el.setAttribute('playsinline', '');
+        el.src = url;
+        media[name] = el;
+      } catch (e) {
+        mediaOk = false;
+        return null;
+      }
+      return el;
+    }
+
+    function playMedia(name, url) {
+      var el = mediaFor(name, url);
+      if (!el) return false;
+      try {
+        el.currentTime = 0;
+        var p = el.play();
+        if (p && typeof p.catch === 'function') {
+          // refused: remember it, and let the decoded buffer take over
+          p.catch(function () {
+            mediaBlocked = true;
+            if (!muted && buffers[name] && !live) live = play(name, 1);
+          });
+        }
+        playing = el;
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function stopMedia() {
+      var el = playing;
+      playing = null;
+      if (!el) return;
+      try { el.pause(); el.currentTime = 0; } catch (e) {}
     }
 
     // cut the phrase that is sounding, with a short fade so it never clicks
@@ -408,7 +464,11 @@
     return {
       warm: function () {
         audio();
-        DHIKR.forEach(function (d) { load(d.id, d.audio); });
+        DHIKR.forEach(function (d) {
+          mediaFor(d.id, d.audio);
+          load(d.id, d.audio);
+        });
+        mediaFor('done', sources.done);
         load('done', sources.done);
       },
       unlock: function () {
@@ -430,13 +490,17 @@
       speak: function (id) {
         if (muted) return;
         stop();
+        stopMedia();
         var d = byId(id);
-        if (!buffers[id]) { if (d) load(id, d.audio); return; }
+        if (!d) return;
+        if (!mediaBlocked && playMedia(id, d.audio)) return;
+        if (!buffers[id]) { load(id, d.audio); return; }
         live = play(id, 1);
       },
-      stop: function () { stop(); },
+      stop: function () { stop(); stopMedia(); },
       chime: function () {
         if (muted) return;
+        if (!mediaBlocked && playMedia('done', sources.done)) return;
         if (!play('done', 0.8)) blip(1180, 0.45, 0.14);
       }
     };
@@ -891,6 +955,7 @@
 
   function setMuted(v) {
     muted = !!v;
+    mutedNudged = false;
     try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch (e) {}
     if (muted) Sound.stop();
     paintMute();
@@ -903,6 +968,11 @@
   function tap() {
     if (routeName !== 'counter' || locked || anyOverlayOpen()) return;
     Sound.unlock();
+    // a silent tap should say why it is silent, once, instead of looking broken
+    if (muted && !mutedNudged) {
+      mutedNudged = true;
+      showToast('الصوت مكتوم — دوس على السماعة فوق', false);
+    }
     var n = count() + 1;
     setCount(n);
     save();
