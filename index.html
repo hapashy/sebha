@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="color-scheme" content="dark">
 <title>سبحة — عدّاد الذكر</title>
-<meta name="description" content="سبحة رقمية: اختر الذكر، وكل ضغطة تُسمعك الذكر بصوتك. اهتزاز وعدّاد يحفظ تقدمك.">
+<meta name="description" content="سبحة رقمية: أذكار الصباح والمساء والتسبيح. اختر الذكر، وكل ضغطة تُسمعك الذكر بصوتك. اهتزاز وعدّاد يحفظ تقدمك.">
 <meta name="theme-color" content="#08060C">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,70 +14,168 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="fonts.css?v=14">
-<link rel="stylesheet" href="app.css?v=14">
+<link rel="stylesheet" href="fonts.css?v=16">
+<link rel="stylesheet" href="app.css?v=16">
 </head>
 <body>
-<div class="app" id="app">
+<div class="shell">
 
-  <header class="topbar">
-    <div class="topbar-side">
-      <button class="iconbtn" id="resetBtn" type="button" aria-label="تصفير العداد">
+  <!-- the three sections: where the app opens -->
+  <section class="screen home" id="home">
+    <header class="home-head">
+      <h1 class="home-title">سبحة</h1>
+      <p class="home-tagline">صباحك ومساؤك وسبحتك</p>
+    </header>
+
+    <div class="home-list" id="homeList"></div>
+
+    <p class="home-foot">النصوص من «حصن المسلم» — د. سعيد بن علي بن وهف القحطاني</p>
+  </section>
+
+  <!-- one section, read item by item -->
+  <section class="screen sec" id="section" hidden>
+    <nav class="crumb">
+      <button class="crumb-btn" id="secBack" type="button" aria-label="رجوع للأذكار">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9.5 5.5 16 12l-6.5 6.5"/>
+        </svg>
+        <span>الأذكار</span>
+      </button>
+    </nav>
+
+    <header class="secbar">
+      <div class="sec-head">
+        <h1 class="sec-name" id="secName">أذكار الصباح</h1>
+        <p class="sec-pos" id="secPos"></p>
+      </div>
+      <button class="iconbtn" id="secReset" type="button" aria-label="ابدأ القسم من الأول">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/>
           <path d="M3.2 4.6v4.2h4.2"/>
         </svg>
       </button>
+    </header>
 
-      <button class="iconbtn" id="muteBtn" type="button" aria-label="كتم الصوت" aria-pressed="false">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 9.6h3.1L12 5.8v12.4L7.1 14.4H4z" fill="currentColor" stroke="none"/>
-          <g class="sound-on">
-            <path d="M15.2 9.3a3.9 3.9 0 0 1 0 5.4"/>
-            <path d="M17.7 6.9a7.2 7.2 0 0 1 0 10.2"/>
-          </g>
-          <g class="sound-off">
-            <path d="M15.4 9.8l4.8 4.4"/>
-            <path d="M20.2 9.8l-4.8 4.4"/>
-          </g>
+    <main class="sec-stage" id="secStage" role="button" tabindex="0" aria-label="اضغط للعدّ">
+      <div class="sec-textwrap" id="secTextWrap">
+        <div class="sec-inner">
+          <p class="dhikr-text" id="secText"></p>
+        </div>
+      </div>
+
+      <p class="sec-source" id="secSource"></p>
+
+      <div class="counter">
+        <span class="count" id="secCount">0</span>
+        <span class="target" id="secTarget">/ 1</span>
+      </div>
+
+      <div class="progress" aria-hidden="true"><i id="secFill"></i></div>
+
+      <div class="strandwrap">
+        <svg class="strand" id="secStrand" viewBox="0 0 360 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+      </div>
+
+      <div class="sec-nav">
+        <button class="textbtn" id="secPrev" type="button">السابق</button>
+        <button class="textbtn" id="secNext" type="button">التالي</button>
+      </div>
+
+      <p class="hint" id="secHint"><span id="secHintText">اضغط في أي مكان</span></p>
+    </main>
+
+    <div class="sec-done" id="secDone" hidden>
+      <div class="done-card">
+        <div class="ornament" aria-hidden="true"></div>
+        <p class="done-eyebrow">خلصت الأذكار</p>
+        <p class="sec-done-name" id="secDoneName"></p>
+        <p class="sec-done-body" id="secDoneBody"></p>
+        <p class="sec-done-count" id="secDoneCount"></p>
+        <div class="sec-done-actions">
+          <button class="btn btn-primary" id="secAgain" type="button">ابدأ من جديد</button>
+          <button class="btn btn-ghost" id="secDoneBack" type="button">رجوع</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- تسبيح: the counter, exactly as it was -->
+  <div class="app" id="app" hidden>
+
+    <!-- the way back to the sections, above the counter's own bar so the bar
+         keeps the layout it has always had -->
+    <nav class="crumb">
+      <button class="crumb-btn" id="homeBtn" type="button" aria-label="رجوع للأقسام">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9.5 5.5 16 12l-6.5 6.5"/>
         </svg>
+        <span>الأذكار</span>
       </button>
-    </div>
+    </nav>
 
-    <div class="dhikr-head">
-      <h1 class="dhikr-name" id="dhikrName">تسبيح</h1>
-      <p class="dhikr-source" id="dhikrSource"></p>
-    </div>
+    <header class="topbar">
+      <div class="topbar-side">
+        <button class="iconbtn" id="resetBtn" type="button" aria-label="تصفير العداد">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/>
+            <path d="M3.2 4.6v4.2h4.2"/>
+          </svg>
+        </button>
 
-    <div class="topbar-side end">
-      <button class="iconbtn" id="pickBtn" type="button" aria-label="تغيير الذكر">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 6h16M4 12h16M4 18h10"/>
-          <circle cx="18.5" cy="18" r="1.4" fill="currentColor" stroke="none"/>
-        </svg>
-      </button>
-    </div>
-  </header>
+        <button class="iconbtn" id="muteBtn" type="button" aria-label="كتم الصوت" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 9.6h3.1L12 5.8v12.4L7.1 14.4H4z" fill="currentColor" stroke="none"/>
+            <g class="sound-on">
+              <path d="M15.2 9.3a3.9 3.9 0 0 1 0 5.4"/>
+              <path d="M17.7 6.9a7.2 7.2 0 0 1 0 10.2"/>
+            </g>
+            <g class="sound-off">
+              <path d="M15.4 9.8l4.8 4.4"/>
+              <path d="M20.2 9.8l-4.8 4.4"/>
+            </g>
+          </svg>
+        </button>
+      </div>
 
-  <main class="stage" id="stage" role="button" tabindex="0" aria-label="اضغط للتسبيح">
-    <p class="dhikr-text" id="dhikrText">سُبْحَانَ اللَّهِ</p>
+      <div class="dhikr-head">
+        <h1 class="dhikr-name" id="dhikrName">تسبيح</h1>
+        <p class="dhikr-source" id="dhikrSource"></p>
+      </div>
 
-    <div class="counter" id="counter">
-      <span class="count" id="count">0</span>
-      <span class="target" id="targetLabel">/ 33</span>
-    </div>
+      <div class="topbar-side end">
+        <button class="iconbtn" id="pickBtn" type="button" aria-label="تغيير الذكر">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h10"/>
+            <circle cx="18.5" cy="18" r="1.4" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
+      </div>
+    </header>
 
-    <div class="progress" aria-hidden="true"><i id="progressFill"></i></div>
+    <main class="stage" id="stage" role="button" tabindex="0" aria-label="اضغط للتسبيح">
+      <div class="stage-inner">
+        <p class="dhikr-text" id="dhikrText">سُبْحَانَ اللَّهِ</p>
 
-    <svg class="strand" id="strand" viewBox="0 0 360 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+        <div class="counter" id="counter">
+          <span class="count" id="count">0</span>
+          <span class="target" id="targetLabel">/ 33</span>
+        </div>
 
-    <p class="stone" id="stoneLabel">لازورد · 1/8</p>
-  </main>
+        <div class="progress" aria-hidden="true"><i id="progressFill"></i></div>
 
-  <footer class="controls">
-    <div class="targets" id="targetChips" role="group" aria-label="هدف العدد"></div>
-    <p class="hint" id="hint"><span id="hintText">اضغط في أي مكان للتسبيح</span><button class="hint-undo" id="undoBtn" type="button" hidden>تراجع</button></p>
-  </footer>
+        <div class="strandwrap">
+          <svg class="strand" id="strand" viewBox="0 0 360 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+        </div>
+
+        <p class="stone" id="stoneLabel">لازورد · 1/8</p>
+      </div>
+    </main>
+
+    <footer class="controls">
+      <div class="targets" id="targetChips" role="group" aria-label="هدف العدد"></div>
+      <p class="hint" id="hint"><span id="hintText">اضغط في أي مكان للتسبيح</span><button class="hint-undo" id="undoBtn" type="button" hidden>تراجع</button></p>
+    </footer>
+  </div>
 
   <!-- dhikr picker -->
   <div class="sheet" id="sheet" hidden>
@@ -156,6 +254,6 @@
 
 </div>
 
-<script src="app.js?v=14"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

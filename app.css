@@ -17,6 +17,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 
 html,body{height:100%;margin:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 
 body{
   position:fixed;
@@ -34,17 +35,28 @@ body{
   user-select:none;
 }
 
+.shell{
+  position:relative;
+  height:100%;
+  isolation:isolate;
+  /* the warm glow behind the screens is painted past their edges; without
+     this the document is wider than the window and iOS zooms into a slice */
+  overflow:hidden;
+  overflow:clip;
+}
+
 .app{
   position:relative;
   height:100%;
   display:flex;
   flex-direction:column;
   padding:calc(var(--safe-top) + 12px) 18px calc(var(--safe-bottom) + 12px);
-  isolation:isolate;
 }
 
-/* warm light behind the counter + fine grain */
-.app::before{
+.app[hidden]{display:none}
+
+/* warm light behind the screens + fine grain */
+.shell::before{
   content:"";
   position:absolute;
   inset:-10% -30% 30%;
@@ -54,7 +66,7 @@ body{
   z-index:-2;
   pointer-events:none;
 }
-.app::after{
+.shell::after{
   content:"";
   position:absolute;
   inset:0;
@@ -71,7 +83,6 @@ body{
   position:relative;
   display:flex;
   align-items:flex-start;
-  justify-content:space-between;
   gap:10px;
   flex:0 0 auto;
 }
@@ -107,14 +118,15 @@ body{
   background:rgba(247,240,228,.015);
 }
 
-/* centred over the bar, and never covering the buttons beside it */
+/* the name and its source sit between the buttons in normal flow: however
+   many lines the source takes, the bar grows and the stage starts below it */
 .dhikr-head{
-  position:absolute;
-  top:0;
-  left:50%;
-  transform:translateX(-50%);
-  width:calc(100% - 176px);
-  max-width:280px;
+  flex:1 1 auto;
+  min-width:0;
+  align-self:stretch;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
   text-align:center;
   padding-top:2px;
   pointer-events:none;
@@ -126,6 +138,9 @@ body{
   font-weight:600;
   letter-spacing:.01em;
   color:var(--cream);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
 }
 
 .dhikr-source{
@@ -144,13 +159,37 @@ body{
 .stage{
   position:relative;
   flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  outline:none;
+}
+
+/* the content is centred while it fits, and scrolls inside the stage instead
+   of painting over the dhikr's name and source line when it does not */
+/* auto margins centre the content while it fits and let it start at the top
+   when it does not, so a tall screen is never cut off above the fold */
+.stage-inner{
+  min-height:100%;
   display:flex;
   flex-direction:column;
   align-items:center;
-  justify-content:center;
+  justify-content:flex-start;
   gap:2px;
-  min-height:0;
-  outline:none;
+  padding:4px 0;
+}
+.stage-inner > :first-child{margin-top:auto}
+.stage-inner > :last-child{margin-bottom:auto}
+
+.strandwrap{
+  flex:0 0 auto;
+  width:100%;
+  max-width:420px;
+  height:min(240px,32vh);
+  display:flex;
+  align-items:center;
+  justify-content:center;
 }
 
 .dhikr-text{
@@ -212,10 +251,8 @@ body{
 .strand{
   display:block;
   width:100%;
-  max-width:420px;
-  height:auto;
-  overflow:visible;
-  margin-top:-2px;
+  height:100%;
+  overflow:hidden;
 }
 
 .ambient{pointer-events:none}
@@ -228,7 +265,7 @@ body{
 }
 .thread{
   fill:none;
-  stroke:url(#threadGrad);
+  /* the strand sets its own gradient, one set of ids per instance */
   stroke-linecap:round;
 }
 .thread-hi{
@@ -243,7 +280,6 @@ body{
   stroke-opacity:.8;
 }
 .thread-done{
-  stroke:url(#goldLine);
   stroke-opacity:.95;
   transition:stroke-dashoffset .3s cubic-bezier(.2,.8,.2,1);
 }
@@ -277,7 +313,7 @@ body{
 }
 
 .stone{
-  margin:-4px 0 0;
+  margin:2px 0 0;
   font-size:11px;
   letter-spacing:.06em;
   color:rgba(247,240,228,.30);
@@ -526,6 +562,15 @@ body{
   .dhikr-text{font-size:clamp(20px,6.4vw,26px);line-height:1.7}
   .count{font-size:clamp(62px,20vw,88px)}
   .progress{margin:10px 0 2px}
+  .strandwrap{height:min(190px,26vh)}
+}
+
+/* a phone held sideways, or a small screen with the browser chrome open */
+@media (max-height:600px){
+  .stage-inner{padding:0}
+  .strandwrap{height:min(140px,24vh)}
+  .sec-stage .strandwrap{height:min(120px,22vh)}
+  .stone{font-size:10px}
 }
 
 /* ---------- the list: picker head, manage screen, editor ---------- */
@@ -835,4 +880,240 @@ body{
 /* a wide screen should not stretch one row across the whole window */
 @media (min-width:760px){
   .sheet-manage .panel{max-width:620px;margin:0 auto}
+}
+
+/* ---------- the sections, and the way back to them ---------- */
+
+.screen{
+  height:100%;
+  display:flex;
+  flex-direction:column;
+  padding:calc(var(--safe-top) + 12px) 18px calc(var(--safe-bottom) + 14px);
+}
+.screen[hidden]{display:none}
+
+/* the breadcrumb sits above the counter's own bar, which keeps its layout */
+.crumb{flex:0 0 auto;display:flex;justify-content:flex-start;margin-bottom:-4px}
+.crumb-btn{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  min-height:44px;
+  font-family:inherit;
+  font-size:11.5px;
+  color:rgba(247,240,228,.54);
+  background:none;
+  border:none;
+  padding:0 8px;
+  margin:0 -8px;
+  border-radius:10px;
+}
+.crumb-btn:active{color:rgba(247,240,228,.82)}
+
+/* ---------- the list of sections ---------- */
+
+.home-head{flex:0 0 auto;padding:6px 0 0}
+.home-title{
+  margin:0;
+  font-family:'Amiri','Noto Naskh Arabic',serif;
+  font-size:28px;
+  line-height:1.55;
+  color:var(--gold-hi);
+  text-shadow:0 0 26px rgba(231,197,131,.30);
+}
+.home-tagline{
+  margin:2px 0 0;
+  font-size:11.5px;
+  color:var(--muted-2);
+}
+
+.home-list{
+  flex:1 1 auto;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  margin-top:24px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding-bottom:2px;
+}
+
+.s-card{
+  display:block;
+  width:100%;
+  text-align:right;
+  font-family:inherit;
+  color:var(--cream);
+  padding:14px 16px;
+  border-radius:18px;
+  border:1px solid var(--line);
+  background:rgba(247,240,228,.035);
+  transition:background .18s ease,border-color .18s ease,transform .12s ease;
+}
+.s-card:active{transform:scale(.99);background:rgba(247,240,228,.06)}
+.s-card.is-done{border-color:rgba(231,197,131,.24);background:rgba(231,197,131,.05)}
+.s-card.is-off{opacity:.6}
+
+.s-head{display:flex;align-items:center;gap:8px}
+.s-title{font-size:15px;font-weight:600;color:var(--cream);flex:0 1 auto}
+.s-tick{display:inline-flex;color:var(--gold);flex:0 0 auto}
+.s-tick .tick{width:16px;height:16px}
+.s-action{
+  margin-inline-start:auto;
+  flex:0 0 auto;
+  font-size:11.5px;
+  font-weight:600;
+  color:var(--gold);
+}
+
+.s-sub{margin:4px 0 0;font-size:11.5px;color:var(--muted-2)}
+
+.s-bar{
+  height:2px;
+  margin-top:10px;
+  border-radius:2px;
+  background:rgba(247,240,228,.09);
+  overflow:hidden;
+}
+.s-bar > i{display:block;height:100%;width:0;border-radius:2px;background:linear-gradient(90deg,var(--gold-2),var(--gold-hi));transition:width .3s cubic-bezier(.2,.8,.2,1)}
+
+.s-note{margin:8px 0 0;font-size:10.5px;line-height:1.65;color:rgba(247,240,228,.26)}
+
+.home-foot{
+  flex:0 0 auto;
+  margin:14px 0 0;
+  text-align:center;
+  font-size:10.5px;
+  line-height:1.6;
+  color:rgba(247,240,228,.24);
+}
+
+/* ---------- one section ---------- */
+
+.secbar{
+  flex:0 0 auto;
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+}
+.sec .crumb{margin-bottom:4px}
+.sec-head{flex:1 1 auto;min-width:0;padding-top:2px}
+.sec-name{
+  margin:0;
+  font-size:15px;
+  font-weight:600;
+  color:var(--cream);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.sec-pos{
+  margin:2px 0 0;
+  font-size:11px;
+  color:var(--muted-2);
+  direction:ltr;
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+}
+
+.sec-stage{
+  position:relative;
+  flex:1 1 auto;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:2px;
+  outline:none;
+  padding-top:10px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+
+.sec-stage .strandwrap{height:min(210px,26vh);max-width:360px}
+.sec-stage[hidden]{display:none}
+
+.sec-textwrap{
+  flex:1 1 auto;
+  min-height:0;
+  width:100%;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:2px 2px 6px;
+  -webkit-mask-image:none;
+  mask-image:none;
+}
+/* a long item keeps going past the fold: the fade says so instead of
+   looking like the words were cut off */
+.sec-textwrap.fade-bottom{
+  -webkit-mask-image:linear-gradient(to bottom, #000 calc(100% - 26px), rgba(0,0,0,.15));
+  mask-image:linear-gradient(to bottom, #000 calc(100% - 26px), rgba(0,0,0,.15));
+}
+.sec-textwrap.fade-top.fade-bottom{
+  -webkit-mask-image:linear-gradient(to bottom, rgba(0,0,0,.15), #000 22px, #000 calc(100% - 26px), rgba(0,0,0,.15));
+  mask-image:linear-gradient(to bottom, rgba(0,0,0,.15), #000 22px, #000 calc(100% - 26px), rgba(0,0,0,.15));
+}
+.sec-textwrap.fade-top{
+  -webkit-mask-image:linear-gradient(to bottom, rgba(0,0,0,.15), #000 22px);
+  mask-image:linear-gradient(to bottom, rgba(0,0,0,.15), #000 22px);
+}
+.sec-inner{
+  min-height:100%;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-start;
+  align-items:center;
+}
+.sec-inner > :first-child{margin-top:auto}
+.sec-inner > :last-child{margin-bottom:auto}
+.sec-inner .dhikr-text{margin:0}
+
+.sec-source{
+  margin:6px 0 0;
+  text-align:center;
+  font-size:10.5px;
+  line-height:1.6;
+  color:var(--muted-2);
+  max-width:340px;
+}
+.sec-source[hidden]{display:none}
+
+.sec-stage .counter{margin-top:8px}
+
+.sec-nav{display:flex;align-items:center;justify-content:center;gap:22px;margin-top:2px}
+.textbtn{
+  font-family:inherit;
+  font-size:12.5px;
+  font-weight:600;
+  color:rgba(247,240,228,.66);
+  background:none;
+  border:none;
+  padding:8px 6px;
+  border-radius:10px;
+}
+.textbtn:active{color:var(--cream)}
+.textbtn:disabled{opacity:.22}
+
+.sec-done{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;padding:10px 0}
+.sec-done[hidden]{display:none}
+.sec-done-name{
+  margin:10px 0 0;
+  font-family:'Amiri','Noto Naskh Arabic',serif;
+  font-size:26px;
+  line-height:1.5;
+  color:var(--gold-hi);
+}
+.sec-done-body{margin:8px 0 0;font-size:12px;line-height:1.8;color:rgba(247,240,228,.72)}
+.sec-done-count{margin:6px 0 0;font-size:11.5px;color:var(--muted-2)}
+.sec-done-actions{display:flex;flex-direction:column;gap:8px;margin-top:22px}
+
+/* a section's text can be long: it keeps its own size and scrolls */
+.sec-stage .dhikr-text{font-size:clamp(19px,5.4vw,24px);line-height:1.95}
+.sec-stage .dhikr-text.long{font-size:clamp(17px,4.8vw,21px);line-height:1.85}
+.sec-stage .dhikr-text.xlong{font-size:clamp(15px,4.2vw,18px);line-height:1.8}
+
+@media (max-height:700px){
+  .sec-stage .dhikr-text{font-size:clamp(16px,4.6vw,20px);line-height:1.8}
+  .sec-stage .counter .count{font-size:clamp(52px,17vw,76px)}
 }
