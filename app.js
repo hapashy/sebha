@@ -299,6 +299,14 @@
   var secText = $('secText');
   var secSource = $('secSource');
   var secCount = $('secCount');
+  var secCrownStrip = $('secCrownStrip');
+  var secCrownStage = $('secCrownStage');
+  var secCrownName = $('secCrownName');
+  var secCrownArt = $('secCrownArt');
+  var secStrandWrap = $('secStrandWrap');
+  var secDoneCrowns = $('secDoneCrowns');
+  var secDoneEyebrow = $('secDoneEyebrow');
+  var paintedCrownIndex = -1;
   var secTarget = $('secTarget');
   var secFill = $('secFill');
   var secPrev = $('secPrev');
@@ -1380,7 +1388,8 @@
   // same counts and the same source lines, and nothing is retyped.
   var SECTION_FILES = [
     { id: 'morning', name: 'أذكار الصباح', file: 'adhkar/morning.json' },
-    { id: 'evening', name: 'أذكار المساء', file: 'adhkar/evening.json' }
+    { id: 'evening', name: 'أذكار المساء', file: 'adhkar/evening.json' },
+    { id: 'crowns', name: 'التيجان السبعة', file: 'adhkar/crowns.json' }
   ];
 
   var SECTIONS = {};
@@ -1411,7 +1420,8 @@
         order: order === null ? i + 1 : order,
         text: words,
         count: Math.min(MAX_COUNT, count),
-        source: String(raw.source == null ? '' : raw.source).trim()
+        source: String(raw.source == null ? '' : raw.source).trim(),
+        name: String(raw.name == null ? '' : raw.name).trim()
       });
     }
     if (!items.length) return null;
@@ -1474,6 +1484,100 @@
     return Math.min(index, section.items.length);
   }
 
+  /* ---------------- the seven crowns ---------------- */
+
+  // The same crown the Flutter build paints: five points over a band, one
+  // stone for each of the seven, and a sheen that never quite stops.
+  var CROWN_STONES = ['#5C7FB8', '#4E9C79', '#B0564F', '#7A5EA8', '#3E9A9A', '#BE8B3C', '#A6567A'];
+  var CROWN_BODY = 'M15.5 80 L12 76.5 L12 27 L21.5 46 L31 21 L40.5 46 L50 17 L59.5 46 L69 21 L78.5 46 L88 27 L88 76.5 L84.5 80 Z';
+  var CROWN_TIPS = [[12, 27], [31, 21], [50, 17], [69, 21], [88, 27]];
+  var crownSeq = 0;
+
+  function crownMix(a, b, t) {
+    var pa = parseInt(a.slice(1), 16);
+    var pb = parseInt(b.slice(1), 16);
+    function ch(x, y) { return Math.round(x + (y - x) * t); }
+    return 'rgb(' + ch((pa >> 16) & 255, (pb >> 16) & 255) + ',' +
+      ch((pa >> 8) & 255, (pb >> 8) & 255) + ',' +
+      ch(pa & 255, pb & 255) + ')';
+  }
+
+  function crownSvg(order, progress, worn, dim) {
+    var lit = worn ? 1 : Math.max(0, Math.min(1, progress || 0));
+    var stone = CROWN_STONES[((order || 1) - 1 + 7) % 7];
+    var uid = 'cw' + (++crownSeq);
+    var gold = worn
+      ? ['#FFF6E1', '#F0D49B', '#D9AE66', '#B08234']
+      : [crownMix('#E8CFA0', '#FFF6E1', lit), crownMix('#C9A265', '#EFD2A0', lit),
+         crownMix('#9C7639', '#D2A961', lit), crownMix('#7A5A29', '#B5853C', lit)];
+    var stops = [0, 0.42, 0.74, 1];
+    var edge = dim ? 0.3 : 0.55;
+    var s = '<svg class="crown" viewBox="0 0 100 88" aria-hidden="true"><defs>';
+    s += '<linearGradient id="g' + uid + '" x1="0" y1="0" x2="0" y2="1">';
+    for (var i = 0; i < 4; i++) s += '<stop offset="' + stops[i] + '" stop-color="' + gold[i] + '"/>';
+    s += '</linearGradient>';
+    s += '<radialGradient id="h' + uid + '"><stop offset="0" stop-color="#E7C583" stop-opacity="' +
+      (0.07 + 0.2 * lit).toFixed(3) + '"/><stop offset="1" stop-color="#E7C583" stop-opacity="0"/></radialGradient>';
+    s += '<linearGradient id="s' + uid + '" x1="0" y1="0" x2="1" y2="0">' +
+      '<stop offset="0" stop-color="#FFFDF5" stop-opacity="0"/>' +
+      '<stop offset="0.5" stop-color="#FFF8E8" stop-opacity="0.4"/>' +
+      '<stop offset="1" stop-color="#FFFDF5" stop-opacity="0"/></linearGradient>';
+    s += '<clipPath id="k' + uid + '"><path d="' + CROWN_BODY + '"/></clipPath></defs>';
+    if (!dim) s += '<circle cx="50" cy="50" r="48" fill="url(#h' + uid + ')"/>';
+    s += '<ellipse cx="50" cy="80.5" rx="27" ry="4.4" fill="#000" opacity="' + (dim ? 0.22 : 0.45) + '"/>';
+    s += '<path d="' + CROWN_BODY + '" fill="url(#g' + uid + ')" stroke="#8A6524" stroke-opacity="' +
+      edge + '" stroke-width="0.9" stroke-linejoin="round"/>';
+    s += '<g clip-path="url(#k' + uid + ')"><rect class="crown-sheen" x="-22" y="0" width="44" height="88" fill="url(#s' + uid + ')"/></g>';
+    s += '<line x1="12" y1="62" x2="88" y2="62" stroke="#FFF6E1" stroke-opacity="' + (dim ? 0.2 : 0.4) + '" stroke-width="0.8"/>';
+    for (var k = 0; k < 2; k++) {
+      var cx = k === 0 ? 30 : 70;
+      s += '<circle cx="' + cx + '" cy="71" r="4.6" fill="' + stone + '" stroke="#F3DFB4" stroke-opacity="' +
+        (dim ? 0.4 : 0.8) + '" stroke-width="0.8"/>';
+      s += '<circle cx="' + (cx - 1.3) + '" cy="69.5" r="1.3" fill="#FFF" fill-opacity="0.75"/>';
+    }
+    s += '<path d="M50 64 L55.5 71 L50 78 L44.5 71 Z" fill="' + stone + '" stroke="#F3DFB4" stroke-opacity="' +
+      (dim ? 0.4 : 0.85) + '" stroke-width="0.9"/>';
+    s += '<circle cx="48.6" cy="69" r="1.4" fill="#FFF" fill-opacity="0.8"/>';
+    for (var t = 0; t < CROWN_TIPS.length; t++) {
+      var x = CROWN_TIPS[t][0];
+      var y = CROWN_TIPS[t][1];
+      s += '<circle cx="' + x + '" cy="' + y + '" r="4.9" fill="url(#g' + uid + ')" stroke="#8A6524" stroke-opacity="' +
+        (dim ? 0.28 : 0.55) + '" stroke-width="0.8"/>';
+      s += '<circle cx="' + (x - 1.4) + '" cy="' + (y - 1.5) + '" r="1.4" fill="#FFFBF0" fill-opacity="0.7"/>';
+    }
+    if (worn && !dim) s += '<circle cx="50" cy="50" r="46" fill="none" stroke="#E7C583" stroke-opacity="0.3" stroke-width="0.8"/>';
+    return s + '</svg>';
+  }
+
+  function crownStrip(count, current, wornCount) {
+    var out = '';
+    for (var i = 0; i < count; i++) {
+      var cls = i < wornCount ? ' is-worn' : (i === current ? ' is-now' : '');
+      out += '<span class="crown-mini' + cls + '">' +
+        crownSvg(i + 1, i < wornCount ? 1 : 0, i < wornCount, true) + '</span>';
+    }
+    return out;
+  }
+
+  function crownGlyph() {
+    return '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3.2 17.6 3.2 8.2 8.2 12.2 12 6.4 15.8 12.2 20.8 8.2 20.8 17.6Z"/><path d="M3.2 20.2h17.6"/></svg>';
+  }
+
+  // the crown of the item being said, with the row of seven above it
+  function paintCrowns(section, item, progress) {
+    var fraction = item.count ? Math.min(1, progress.count / item.count) : 0;
+    var worn = progress.count >= item.count;
+    if (secCrownStrip) secCrownStrip.innerHTML = crownStrip(section.items.length, progress.index, progress.index);
+    if (secCrownName) secCrownName.textContent = item.name || '';
+    if (!secCrownArt) return;
+    secCrownArt.innerHTML = crownSvg(item.order || (progress.index + 1), fraction, worn, false);
+    if (!secCrownStage) return;
+    secCrownStage.classList.remove('is-enter', 'is-tap');
+    void secCrownStage.offsetWidth;
+    secCrownStage.classList.add(paintedCrownIndex === progress.index ? 'is-tap' : 'is-enter');
+    paintedCrownIndex = progress.index;
+  }
+
   /* ---------------- the sections list ---------------- */
 
   var ICON_TICK = '<svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6.5 9.6 17 4 11.6"/></svg>';
@@ -1493,6 +1597,11 @@
     else card.disabled = true;
 
     var head = el('div', 's-head');
+    if (opts.mark) {
+      var mark = el('span', 's-mark');
+      mark.innerHTML = opts.mark;
+      head.appendChild(mark);
+    }
     head.appendChild(el('span', 's-title', title));
     if (opts.finished) {
       var tick = el('span', 's-tick');
@@ -1533,13 +1642,17 @@
         return;
       }
       var done = sectionDoneCount(section);
+      var crowns = spec.id === 'crowns';
       homeListEl.appendChild(sectionCard(
         section.name,
-        sectionIsDone(section) ? 'خلصت الأذكار' : done + ' من ' + section.items.length,
+        crowns
+          ? (sectionIsDone(section) ? 'لبست التيجان السبعة' : 'سبعة تيجان · ' + done + ' من ' + section.items.length)
+          : (sectionIsDone(section) ? 'خلصت الأذكار' : done + ' من ' + section.items.length),
         {
           finished: sectionIsDone(section),
           fraction: section.items.length ? done / section.items.length : 0,
           action: 'افتح',
+          mark: crowns ? crownGlyph() : '',
           onTap: function () { go('#/s/' + section.id); }
         }
       ));
@@ -1594,12 +1707,34 @@
       secDoneBody.textContent = 'خلّصت ' + section.name + ' كلها.';
       secDoneCount.textContent = section.items.length + ' من ' + section.items.length;
       paintedIndex = -1;
+      if (section.id === 'crowns') {
+        if (secDoneEyebrow) secDoneEyebrow.textContent = 'لبست التاج';
+        secDoneName.textContent = 'لبست التيجان السبعة';
+        secDoneBody.textContent = 'سبعة تيجان كاملة، من الذكر والتسبيح والدعاء والاستغفار والتحصين وتفريج الكرب وراحة البال.';
+        if (secDoneCrowns) {
+          secDoneCrowns.hidden = false;
+          secDoneCrowns.innerHTML = crownStrip(section.items.length, -1, section.items.length);
+        }
+      } else if (secDoneCrowns) {
+        if (secDoneEyebrow) secDoneEyebrow.textContent = 'خلصت الأذكار';
+        secDoneCrowns.hidden = true;
+        secDoneCrowns.innerHTML = '';
+      }
+      if (secCrownStrip) secCrownStrip.hidden = true;
+      if (secCrownStage) secCrownStage.hidden = true;
       return;
     }
 
     secStage.hidden = false;
     secDone.hidden = true;
     secPos.textContent = (progress.index + 1) + ' / ' + section.items.length;
+
+    // «التيجان السبعة» is read with a crown in place of the strand
+    var isCrowns = section.id === 'crowns';
+    if (secCrownStrip) secCrownStrip.hidden = !isCrowns;
+    if (secCrownStage) secCrownStage.hidden = !isCrowns;
+    if (secStrandWrap) secStrandWrap.hidden = isCrowns;
+    if (isCrowns) paintCrowns(section, item, progress);
 
     secText.textContent = item.text;
     secText.classList.toggle('long', item.text.length > 34 && item.text.length <= 80);
@@ -1673,12 +1808,13 @@
     paintSection();
 
     if (!finishedItem) return;
+    var crowns = section.id === 'crowns';
     if (nextIndex >= section.items.length) {
-      flashSection('خلصت الأذكار');
+      flashSection(crowns ? 'لبست التيجان السبعة' : 'خلصت الأذكار');
       Sound.chime();
       buzz([0, 70, 60, 70, 60, 150]);
     } else {
-      flashSection('تمّت · اللي بعده');
+      flashSection(crowns ? 'لبست التاج · اللي بعده' : 'تمّت · اللي بعده');
       buzz([0, 26, 40, 26]);
     }
   }

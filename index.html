@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="stylesheet" href="fonts.css?v=16">
-<link rel="stylesheet" href="app.css?v=16">
+<link rel="stylesheet" href="app.css?v=17">
 </head>
 <body>
 <div class="shell">
@@ -57,6 +57,13 @@
     </header>
 
     <main class="sec-stage" id="secStage" role="button" tabindex="0" aria-label="اضغط للعدّ">
+      <!-- «التيجان السبعة»: the row of seven, and the crown being said -->
+      <div class="crown-strip" id="secCrownStrip" hidden></div>
+      <div class="crown-stage" id="secCrownStage" hidden>
+        <p class="crown-name" id="secCrownName"></p>
+        <div class="crown-art" id="secCrownArt"></div>
+      </div>
+
       <div class="sec-textwrap" id="secTextWrap">
         <div class="sec-inner">
           <p class="dhikr-text" id="secText"></p>
@@ -72,7 +79,7 @@
 
       <div class="progress" aria-hidden="true"><i id="secFill"></i></div>
 
-      <div class="strandwrap">
+      <div class="strandwrap" id="secStrandWrap">
         <svg class="strand" id="secStrand" viewBox="0 0 360 250" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
       </div>
 
@@ -87,7 +94,8 @@
     <div class="sec-done" id="secDone" hidden>
       <div class="done-card">
         <div class="ornament" aria-hidden="true"></div>
-        <p class="done-eyebrow">خلصت الأذكار</p>
+        <div class="crown-done" id="secDoneCrowns" hidden></div>
+        <p class="done-eyebrow" id="secDoneEyebrow">خلصت الأذكار</p>
         <p class="sec-done-name" id="secDoneName"></p>
         <p class="sec-done-body" id="secDoneBody"></p>
         <p class="sec-done-count" id="secDoneCount"></p>
@@ -254,6 +262,6 @@
 
 </div>
 
-<script src="app.js?v=16"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>
